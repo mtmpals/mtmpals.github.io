@@ -13,18 +13,91 @@
   <link rel="manifest" href="./manifest.json" />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 
-  <!-- OneSignal Web Push SDK -->
+  <!-- OneSignal Web Push SDK (يتطلب App ID صحيح من لوحة OneSignal لإشعارات الخلفية) -->
   <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+  
+
   <script>
-    window.ONESIGNAL_APP_ID = "YOUR_ONESIGNAL_APP_ID";
+    window.ONESIGNAL_APP_ID = "cec8ae34-60fa-4ff6-a353-f6e2d715d7cb";
     window.OneSignalDeferred = window.OneSignalDeferred || [];
-    if (window.ONESIGNAL_APP_ID && window.ONESIGNAL_APP_ID !== "YOUR_ONESIGNAL_APP_ID") {
-      OneSignalDeferred.push(async function(OneSignal) {
-        await OneSignal.init({
+
+    OneSignalDeferred.push(async function(OneSignal) {
+      try {
+        if (!window.ONESIGNAL_APP_ID || window.ONESIGNAL_APP_ID === "YOUR_ONESIGNAL_APP_ID") {
+          return;
+        }
+
+                await OneSignal.init({
           appId: window.ONESIGNAL_APP_ID,
-          notifyButton: { enable: false }
+          notifyButton: { enable: false },
+          allowLocalhostAsSecureOrigin: true
         });
-      });
+
+
+        console.log("OneSignal initialized successfully");
+
+        if (OneSignal.User && OneSignal.User.PushSubscription) {
+          console.log("Push subscription ID:", OneSignal.User.PushSubscription.id);
+          console.log("Push opted in:", OneSignal.User.PushSubscription.optedIn);
+        }
+      } catch (err) {
+        const msg = err && err.message ? err.message : String(err);
+        console.error("OneSignal error:", msg);
+
+        // تجاهل إظهار بانر 404 المزعج إذا كان السبب مسار الجذر فقط
+        if (msg.includes("404") && msg.includes("OneSignalSDKWorker.js")) {
+          return;
+        }
+
+        const banner = document.getElementById("errorBanner");
+        if (banner) {
+          banner.style.display = "block";
+          banner.textContent = "خطأ OneSignal: " + msg;
+        }
+      }
+    });
+  </script>
+
+  
+
+  <script>
+    const DB_BASE = "https://adeen-92ed5-default-rtdb.asia-southeast1.firebasedatabase.app";
+    const DB_URL = DB_BASE + "/camp_state.json";
+
+    async function saveSharedState(payload) {
+      try { localStorage.setItem("camp_state", JSON.stringify(payload)); } catch (e) {}
+      try {
+        const res = await fetch(DB_URL, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return true;
+      } catch (e) {
+        console.error("Firebase save error:", e);
+        return false;
+      }
+    }
+
+    async function loadSharedState() {
+      try {
+        const res = await fetch(DB_URL + "?t=" + Date.now(), { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && typeof data === "object") {
+            try { localStorage.setItem("camp_state", JSON.stringify(data)); } catch (e) {}
+            return data;
+          }
+        }
+      } catch (e) {
+        console.error("Firebase load error:", e);
+      }
+      try {
+        return JSON.parse(localStorage.getItem("camp_state") || "{}");
+      } catch (e) {
+        return {};
+      }
     }
   </script>
 
@@ -44,6 +117,25 @@
     body { background: var(--bg-dark); background-image: var(--bg-gradient); color: var(--text-main); min-height: 100vh; padding-bottom: 98px; }
     .container { max-width: 480px; margin: 0 auto; padding: 18px 16px; }
     .error-banner { display: none; background: #7f1d1d; color: #fee2e2; border: 1px solid #fca5a5; padding: 10px 12px; border-radius: 12px; margin-bottom: 12px; font-size: 13px; }
+    .live-toast {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-140%);
+      width: calc(100% - 24px);
+      max-width: 456px;
+      background: #133b30;
+      border: 1px solid var(--gold);
+      color: #fff;
+      border-radius: 16px;
+      padding: 12px 14px;
+      z-index: 999;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+      transition: transform 0.28s ease;
+    }
+    .live-toast.show { transform: translateX(-50%) translateY(0); }
+    .live-toast strong { display: block; color: var(--gold-light); font-size: 14px; margin-bottom: 2px; }
+    .live-toast span { font-size: 12.5px; color: #e2efe9; }
     .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
     .greeting small { color: var(--text-muted); font-size: 14px; display: block; }
     .greeting h2 { font-size: 21px; font-weight: 800; }
@@ -101,6 +193,11 @@
   </style>
 </head>
 <body>
+  <div id="liveToast" class="live-toast" role="status" aria-live="polite">
+    <strong id="liveToastTitle"></strong>
+    <span id="liveToastBody"></span>
+  </div>
+
   <div class="container">
     <div id="errorBanner" class="error-banner"></div>
 
@@ -357,25 +454,182 @@
         ],
         complaints: [
           { id: 1, name: 'أبو خالد', text: 'إنارة الشارع الفرعي قرب المسجد بحاجة لصيانة.', reply: 'تم رفع الطلب للجنة الخدمات.' }
-        ]
+        ],
+        updatedAt: 0
       };
+
+      const USER_KEY = 'mukhaim_local_user_v1';
+      const SEEN_ANN_KEY = 'mukhaim_seen_anns_v1';
+      const CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 10);
+
+      function loadLocalUser() {
+        try {
+          const raw = readStore(USER_KEY);
+          return raw ? JSON.parse(raw) : null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function saveLocalUser(userObj) {
+        try {
+          if (userObj) writeStore(USER_KEY, JSON.stringify(userObj));
+        } catch (e) {}
+      }
+
+      function loadSeenAnnIds() {
+        try {
+          const arr = JSON.parse(readStore(SEEN_ANN_KEY) || '[]');
+          return new Set(Array.isArray(arr) ? arr : []);
+        } catch (e) {
+          return new Set();
+        }
+      }
+
+      function saveSeenAnnIds(setObj) {
+        try {
+          writeStore(SEEN_ANN_KEY, JSON.stringify(Array.from(setObj)));
+        } catch (e) {}
+      }
+
+      function normalizeData(source) {
+        const base = source && typeof source === 'object' ? source : {};
+        const agents = Array.isArray(base.gasAgents) && base.gasAgents.length === 3
+          ? base.gasAgents
+          : defaultData.gasAgents;
+
+        return {
+          adminPassword: base.adminPassword || '1234',
+          user: loadLocalUser() || base.user || null,
+          gasAgents: agents,
+          fuel: base.fuel || defaultData.fuel,
+          elec: base.elec || defaultData.elec,
+          water: base.water || defaultData.water,
+          announcements: Array.isArray(base.announcements) ? base.announcements : defaultData.announcements,
+          complaints: Array.isArray(base.complaints) ? base.complaints : defaultData.complaints,
+          updatedAt: Number(base.updatedAt || 0),
+          updatedBy: base.updatedBy || ''
+        };
+      }
 
       let appData;
       try {
-        appData = JSON.parse(readStore('mukhaim_app_v7')) || defaultData;
-        if (!appData.adminPassword) appData.adminPassword = '1234';
-        if (!Array.isArray(appData.gasAgents) || appData.gasAgents.length !== 3) {
-          appData.gasAgents = defaultData.gasAgents;
-        }
+        const cached = JSON.parse(readStore('mukhaim_app_v7') || readStore('camp_state') || 'null');
+        appData = normalizeData(cached || defaultData);
       } catch (e) {
-        appData = defaultData;
+        appData = normalizeData(defaultData);
       }
 
       let loggedAgentId = null;
+      let toastTimer = null;
+      let isFirstRemoteSync = true;
+      let streamSource = null;
 
-      function saveData() {
+      function showInAppAlert(title, body) {
+        const toast = document.getElementById('liveToast');
+        document.getElementById('liveToastTitle').textContent = title || 'تحديث جديد';
+        document.getElementById('liveToastBody').textContent = body || '';
+        toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('show'), 5000);
+      }
+
+      function buildSharedPayload() {
+        return {
+          adminPassword: appData.adminPassword,
+          gasAgents: appData.gasAgents,
+          fuel: appData.fuel,
+          elec: appData.elec,
+          water: appData.water,
+          announcements: appData.announcements,
+          complaints: appData.complaints,
+          updatedAt: Date.now(),
+          updatedBy: CLIENT_ID
+        };
+      }
+
+      function saveData(options = {}) {
+        const syncRemote = options.syncRemote !== false;
+        appData.updatedAt = Date.now();
+        appData.updatedBy = CLIENT_ID;
+        writeStore('mukhaim_app_v7', JSON.stringify(appData));
+        if (appData.user) saveLocalUser(appData.user);
+        renderAll();
+        if (syncRemote && typeof saveSharedState === 'function') {
+          saveSharedState(buildSharedPayload());
+        }
+      }
+
+      function applyRemoteSnapshot(remote, notifyOnDiff) {
+        if (!remote || typeof remote !== 'object' || !Object.keys(remote).length) return;
+        const remoteTs = Number(remote.updatedAt || 0);
+        if (remoteTs && remoteTs < Number(appData.updatedAt || 0) && remote.updatedBy !== CLIENT_ID) {
+          return;
+        }
+
+        const prevAnns = appData.announcements || [];
+        const prevAgentsSig = JSON.stringify(appData.gasAgents || []);
+        const prevSrvSig = JSON.stringify({ f: appData.fuel, e: appData.elec, w: appData.water });
+
+        appData = normalizeData({
+          ...appData,
+          ...remote,
+          user: loadLocalUser() || appData.user
+        });
         writeStore('mukhaim_app_v7', JSON.stringify(appData));
         renderAll();
+
+        if (notifyOnDiff && remote.updatedBy && remote.updatedBy !== CLIENT_ID) {
+          const seen = loadSeenAnnIds();
+          const prevIds = new Set(prevAnns.map(a => a.id));
+          const newestAnn = (appData.announcements || []).find(a => !prevIds.has(a.id) && !seen.has(a.id));
+          if (newestAnn) {
+            seen.add(newestAnn.id);
+            saveSeenAnnIds(seen);
+            showInAppAlert('تعميم جديد: ' + newestAnn.title, newestAnn.body);
+            sendDeviceNotification(newestAnn.title, newestAnn.body);
+            return;
+          }
+
+          const nextAgentsSig = JSON.stringify(appData.gasAgents || []);
+          const nextSrvSig = JSON.stringify({ f: appData.fuel, e: appData.elec, w: appData.water });
+          if (prevAgentsSig !== nextAgentsSig) {
+            showInAppAlert('تحديث حالة الغاز', 'تم تحديث بيانات معتمدي الغاز في المخيم');
+            sendDeviceNotification('مخيم العائدين', 'تم تحديث حالة معتمدي الغاز');
+          } else if (prevSrvSig !== nextSrvSig) {
+            showInAppAlert('تحديث الخدمات', 'تم تحديث مواعيد المازوت أو الكهرباء أو المياه');
+            sendDeviceNotification('مخيم العائدين', 'تم تحديث مواعيد الخدمات اليومية');
+          }
+        }
+      }
+
+      async function syncFromFirebase() {
+        if (typeof loadSharedState !== 'function') return;
+        const remote = await loadSharedState();
+        applyRemoteSnapshot(remote, !isFirstRemoteSync);
+        isFirstRemoteSync = false;
+      }
+
+      function startRealtimeStream() {
+        if (!('EventSource' in window)) return;
+        try {
+          if (streamSource) streamSource.close();
+          streamSource = new EventSource(DB_URL);
+          streamSource.addEventListener('put', function (event) {
+            try {
+              const parsed = JSON.parse(event.data || '{}');
+              if (parsed.path === '/' && parsed.data) {
+                applyRemoteSnapshot(parsed.data, !isFirstRemoteSync);
+                isFirstRemoteSync = false;
+              }
+            } catch (e) {}
+          });
+          streamSource.onerror = function () {
+            try { streamSource.close(); } catch (e) {}
+            streamSource = null;
+            setTimeout(startRealtimeStream, 5000);
+          };
+        } catch (e) {}
       }
 
       function escapeHtml(str) {
@@ -402,7 +656,10 @@
       }
 
       async function requestDeviceNotificationPermission() {
-        if (window.OneSignalDeferred && window.ONESIGNAL_APP_ID !== "YOUR_ONESIGNAL_APP_ID") {
+        if (
+          window.OneSignalDeferred &&
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(window.ONESIGNAL_APP_ID || '')
+        ) {
           window.OneSignalDeferred.push(async function(OneSignal) {
             await OneSignal.Notifications.requestPermission();
             updateNotifPermissionLabel();
@@ -468,6 +725,7 @@
           n.classList.toggle('active', n.dataset.tab === tabName);
         });
         window.scrollTo(0, 0);
+        syncFromFirebase();
       }
 
       function switchAdminSubTab(subName) {
@@ -488,20 +746,27 @@
         if (appData.user && appData.user.name) {
           accBox.style.display = 'block';
           accBox.textContent = 'مسجل: ' + appData.user.name + ' | ' + (appData.user.phone || '') + ' | ' + (appData.user.sector || '');
-          document.getElementById('regName').value = appData.user.name || '';
-          document.getElementById('regPhone').value = appData.user.phone || '';
-          document.getElementById('regSector').value = appData.user.sector || '';
+          if (document.activeElement !== document.getElementById('regName')) {
+            document.getElementById('regName').value = appData.user.name || '';
+          }
+          if (document.activeElement !== document.getElementById('regPhone')) {
+            document.getElementById('regPhone').value = appData.user.phone || '';
+          }
+          if (document.activeElement !== document.getElementById('regSector')) {
+            document.getElementById('regSector').value = appData.user.sector || '';
+          }
         }
 
         const agentsHtml = appData.gasAgents.map(renderGasAgentCard).join('');
         document.getElementById('home-gas-agents').innerHTML = agentsHtml;
         document.getElementById('services-gas-agents').innerHTML = agentsHtml;
 
-        const prevSelected = document.getElementById('agentSelect').value;
-        document.getElementById('agentSelect').innerHTML = appData.gasAgents.map(a =>
+        const agentSelect = document.getElementById('agentSelect');
+        const prevSelected = agentSelect.value;
+        agentSelect.innerHTML = appData.gasAgents.map(a =>
           '<option value="' + a.id + '">' + escapeHtml(a.name) + '</option>'
         ).join('');
-        if (prevSelected) document.getElementById('agentSelect').value = prevSelected;
+        if (prevSelected) agentSelect.value = prevSelected;
 
         document.getElementById('admin-agents-list').innerHTML = appData.gasAgents.map(a =>
           '<div class="complaint-item">' +
@@ -522,9 +787,15 @@
         document.getElementById('srv-elec').textContent = appData.elec;
         document.getElementById('srv-water').textContent = appData.water;
 
-        document.getElementById('edit-fuel').value = appData.fuel;
-        document.getElementById('edit-elec').value = appData.elec;
-        document.getElementById('edit-water').value = appData.water;
+        if (document.activeElement !== document.getElementById('edit-fuel')) {
+          document.getElementById('edit-fuel').value = appData.fuel;
+        }
+        if (document.activeElement !== document.getElementById('edit-elec')) {
+          document.getElementById('edit-elec').value = appData.elec;
+        }
+        if (document.activeElement !== document.getElementById('edit-water')) {
+          document.getElementById('edit-water').value = appData.water;
+        }
 
         const unreadCount = appData.announcements.filter(a => !a.read).length;
         const badge = document.getElementById('notifCount');
@@ -598,7 +869,7 @@
 
       document.getElementById('btnMarkAllRead').addEventListener('click', function () {
         appData.announcements.forEach(a => { a.read = true; });
-        saveData();
+        saveData({ syncRemote: false });
       });
 
       document.getElementById('announcements-list').addEventListener('click', function (e) {
@@ -608,7 +879,7 @@
         const item = appData.announcements.find(a => a.id === id);
         if (item && !item.read) {
           item.read = true;
-          saveData();
+          saveData({ syncRemote: false });
         }
       });
 
@@ -618,7 +889,8 @@
         const sector = document.getElementById('regSector').value.trim();
         if (!name) return alert('يرجى إدخال الاسم الكامل');
         appData.user = { name, phone, sector };
-        saveData();
+        saveLocalUser(appData.user);
+        saveData({ syncRemote: false });
         requestDeviceNotificationPermission();
         alert('تم تسجيل الحساب بنجاح');
       });
@@ -656,11 +928,10 @@
         agent.hours = document.getElementById('agentHoursInput').value.trim() || 'غير محدد';
         agent.note = document.getElementById('agentNoteInput').value.trim();
         saveData();
-        sendDeviceNotification(
-          agent.name,
-          (agent.available ? 'متوفر غاز والمحل مفتوح' : 'غير متوفر غاز / المحل مغلق') + ' - ' + agent.hours
-        );
-        alert('تم تحديث حالة المحل وإرسال الإشعار');
+        const msg = (agent.available ? 'متوفر غاز والمحل مفتوح' : 'غير متوفر غاز / المحل مغلق') + ' - ' + agent.hours;
+        showInAppAlert(agent.name, msg);
+        sendDeviceNotification(agent.name, msg);
+        alert('تم تحديث حالة المحل ومزامنتها للجميع');
       });
 
       document.getElementById('btnChangeAgentPass').addEventListener('click', function () {
@@ -686,7 +957,7 @@
         agent.name = newName;
         agent.password = newPass;
         saveData();
-        alert('تم تحديث بيانات المعتمد');
+        alert('تم تحديث بيانات المعتمد ومزامنتها');
       });
 
       document.getElementById('btnUnlockAdmin').addEventListener('click', function () {
@@ -710,6 +981,7 @@
         appData.elec = document.getElementById('edit-elec').value;
         appData.water = document.getElementById('edit-water').value;
         saveData();
+        showInAppAlert('تحديث الخدمات', 'تم حفظ مواعيد الخدمات ومزامنتها للجميع');
         alert('تم تحديث مواعيد الخدمات');
       });
 
@@ -717,12 +989,17 @@
         const title = document.getElementById('new-ann-title').value.trim();
         const body = document.getElementById('new-ann-body').value.trim();
         if (!title || !body) return alert('أدخل العنوان والنص');
-        appData.announcements.unshift({ id: Date.now(), title, body, date: 'الآن', read: false });
+        const newItem = { id: Date.now(), title, body, date: 'الآن', read: false };
+        const seen = loadSeenAnnIds();
+        seen.add(newItem.id);
+        saveSeenAnnIds(seen);
+        appData.announcements.unshift(newItem);
         document.getElementById('new-ann-title').value = '';
         document.getElementById('new-ann-body').value = '';
         saveData();
+        showInAppAlert(title, body);
         sendDeviceNotification(title, body);
-        alert('تم نشر التعميم وإرسال الإشعار');
+        alert('تم نشر التعميم ومزامنته للجميع');
       });
 
       document.getElementById('admin-announcements-list').addEventListener('click', function (e) {
@@ -790,6 +1067,7 @@
           if (item && input) {
             item.reply = input.value.trim();
             saveData();
+            showInAppAlert('رد لجنة الحي', item.reply || 'تم تحديث الرد على شكواك');
             sendDeviceNotification('رد لجنة الحي', item.reply || 'تم تحديث الرد على شكواك');
             alert('تم حفظ الرد');
           }
@@ -807,6 +1085,16 @@
       });
 
       renderAll();
+      syncFromFirebase();
+      startRealtimeStream();
+
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) {
+          syncFromFirebase();
+          startRealtimeStream();
+        }
+      });
+      window.addEventListener('focus', syncFromFirebase);
     })();
   </script>
 </body>
