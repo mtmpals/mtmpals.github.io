@@ -26,7 +26,6 @@
         if (!window.ONESIGNAL_APP_ID || window.ONESIGNAL_APP_ID === "YOUR_ONESIGNAL_APP_ID") {
           return;
         }
-
         await OneSignal.init({
           appId: window.ONESIGNAL_APP_ID,
           notifyButton: { enable: false },
@@ -48,6 +47,8 @@
     const DB_BASE = "https://adeen-92ed5-default-rtdb.asia-southeast1.firebasedatabase.app";
     const DB_URL = DB_BASE + "/camp_state.json";
     const ANALYTICS_DAILY_URL = DB_BASE + "/analytics/daily.json";
+    const USERS_BASE_URL = DB_BASE + "/users";
+    const USERS_LIST_URL = DB_BASE + "/users.json";
 
     async function saveSharedState(payload) {
       try { localStorage.setItem("camp_state", JSON.stringify(payload)); } catch (e) {}
@@ -153,6 +154,13 @@
     .dot-blue { background: #38bdf8; box-shadow: 0 0 6px #38bdf8; }
     .dot-gray { background: #94a3b8; }
     .dot-orange { background: #fb923c; box-shadow: 0 0 7px #fb923c; }
+
+    .role-pill {
+      display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px;
+      margin-right: 6px;
+    }
+    .role-full { background: rgba(212, 185, 130, 0.22); border: 1px solid var(--gold); color: var(--gold-light); }
+    .role-mod { background: rgba(56, 189, 248, 0.2); border: 1px solid #38bdf8; color: #bae6fd; }
 
     .toggle-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
     .toggle-box { background: rgba(0,0,0,0.28); border: 1px solid var(--card-border); border-radius: 12px; padding: 10px; }
@@ -388,7 +396,6 @@
             <div id="providerWorkDaysGrid" class="days-grid"></div>
           </div>
 
-          <!-- جدول المناوبات الشهري للصيدليات -->
           <div id="pharmacyDutyBox" class="complaint-item" style="display:none; border-color:rgba(251,146,60,0.65); background:rgba(251,146,60,0.08);">
             <h4 style="color:#fed7aa; font-size:13.5px; margin-bottom:8px;">&#128197; جدول المناوبات الشهري للصيدلية</h4>
             <div class="form-group" style="margin-bottom:8px;">
@@ -430,23 +437,37 @@
       <!-- تبويب الإدارة -->
       <div id="acctab-admin" class="account-subpage">
         <div id="admin-login-box" class="hero-card">
-          <div class="form-group"><input type="password" id="adminPass" placeholder="أدخل رمز الإدارة" /></div>
-          <button class="btn btn-outline" id="btnUnlockAdmin">فتح الإدارة</button>
+          <div class="form-group">
+            <label for="adminRoleSelect">نوع الدخول</label>
+            <select id="adminRoleSelect">
+              <option value="full">إدارة كاملة</option>
+              <option value="moderator">مشرف (صلاحيات محدودة)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="adminPass">رمز الدخول</label>
+            <input type="password" id="adminPass" placeholder="أدخل رمز الإدارة أو المشرف" />
+          </div>
+          <button class="btn btn-outline" id="btnUnlockAdmin">دخول لوحة الإدارة</button>
         </div>
 
         <div id="admin-panel" class="hero-card" style="display:none;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-            <span style="color:var(--gold-light); font-weight:700; font-size:14px;">لوحة تحكم الإدارة</span>
+            <div>
+              <span style="color:var(--gold-light); font-weight:700; font-size:14px;">لوحة التحكم</span>
+              <span id="adminRoleBadge" class="role-pill role-full">إدارة كاملة</span>
+            </div>
             <button class="btn btn-outline btn-small" id="btnLockAdmin" style="margin:0;">قفل</button>
           </div>
 
           <div class="admin-tabs">
             <button class="admin-tab-btn active" data-admintab="srv">الخدمات</button>
-            <button class="admin-tab-btn" data-admintab="providers">مقدمو الخدمة</button>
+            <button class="admin-tab-btn" data-admintab="providers" data-full-only="1">مقدمو الخدمة</button>
             <button class="admin-tab-btn" data-admintab="ann">أخبار المخيم</button>
             <button class="admin-tab-btn" data-admintab="cmp">الشكاوى</button>
             <button class="admin-tab-btn" data-admintab="stats">الإحصائيات</button>
-            <button class="admin-tab-btn" data-admintab="sec">كلمة السر</button>
+            <button class="admin-tab-btn" data-admintab="users" data-full-only="1">السكان</button>
+            <button class="admin-tab-btn" data-admintab="sec" data-full-only="1">كلمات السر</button>
           </div>
 
           <div id="admintab-srv" class="admin-subpage active">
@@ -511,12 +532,26 @@
             <p id="statsUpdatedAt" style="font-size:12px; color:var(--text-muted); text-align:center;">يتم الحساب من Firebase تلقائياً.</p>
           </div>
 
+          <div id="admintab-users" class="admin-subpage">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px;">
+              <h4 style="color:var(--gold-light); font-size:14px;">السكان المسجلون (<span id="usersCount">0</span>)</h4>
+              <button class="btn btn-outline btn-small" id="btnRefreshUsers" style="margin:0;">تحديث القائمة</button>
+            </div>
+            <div id="admin-users-list"></div>
+          </div>
+
           <div id="admintab-sec" class="admin-subpage">
-            <h4 style="color:var(--gold-light); font-size:14px; margin-bottom:8px;">تغيير رمز دخول الإدارة</h4>
-            <div class="form-group"><label>الرمز الحالي</label><input type="password" id="oldAdminPass" /></div>
+            <h4 style="color:var(--gold-light); font-size:14px; margin-bottom:8px;">تغيير رمز الإدارة الكاملة</h4>
+            <div class="form-group"><label>الرمز الحالي للإدارة الكاملة</label><input type="password" id="oldAdminPass" /></div>
             <div class="form-group"><label>الرمز الجديد</label><input type="password" id="newAdminPass" /></div>
             <div class="form-group"><label>تأكيد الرمز الجديد</label><input type="password" id="confirmAdminPass" /></div>
-            <button class="btn" id="btnChangeAdminPass">تحديث كلمة السر</button>
+            <button class="btn" id="btnChangeAdminPass">تحديث رمز الإدارة الكاملة</button>
+
+            <hr style="border-color:var(--card-border); margin:16px 0;" />
+            <h4 style="color:var(--gold-light); font-size:14px; margin-bottom:8px;">تعيين / تغيير رمز المشرف</h4>
+            <div class="form-group"><label>رمز المشرف الجديد (4 خانات على الأقل)</label><input type="password" id="newModPass" /></div>
+            <div class="form-group"><label>تأكيد رمز المشرف الجديد</label><input type="password" id="confirmModPass" /></div>
+            <button class="btn btn-outline" id="btnChangeModPass">حفظ رمز المشرف</button>
           </div>
         </div>
       </div>
@@ -546,6 +581,8 @@
       function writeStore(key, val) {
         try { localStorage.setItem(key, val); } catch (e) { memoryStore[key] = val; }
       }
+
+      const MODERATOR_ALLOWED_TABS = new Set(['srv', 'ann', 'cmp', 'stats']);
 
       const WEEKDAYS = [
         { day: 6, label: 'السبت' },
@@ -603,10 +640,8 @@
       function getDutyInfoForDate(item, dateObj = new Date()) {
         const duty = item.dutySchedule;
         if (!duty || !duty.month || !Array.isArray(duty.days)) return null;
-        const monthKey = getCurrentMonthKey(dateObj);
-        if (duty.month !== monthKey) return null;
-        const dayNum = dateObj.getDate();
-        if (!duty.days.includes(dayNum)) return null;
+        if (duty.month !== getCurrentMonthKey(dateObj)) return null;
+        if (!duty.days.includes(dateObj.getDate())) return null;
         return duty;
       }
 
@@ -670,6 +705,7 @@
 
       const defaultData = {
         adminPassword: '1234',
+        moderatorPassword: '5678',
         user: null,
         gasAgents: [
           { id: 1, name: 'المعتمد الأول', gasAvailable: true, shopOpen: true, openMode: 'auto', openTime: '13:00', closeTime: '17:00', workDays: [6,0,1,2,3,4], hours: 'التوزيع حسب الدور', note: 'الشارع الرئيسي', password: '' },
@@ -783,6 +819,78 @@
       function saveLocalUser(userObj) {
         try { if (userObj) writeStore(USER_KEY, JSON.stringify(userObj)); } catch (e) {}
       }
+
+      function getOrCreateUserUid() {
+        const existing = loadLocalUser();
+        if (existing && existing.uid) return existing.uid;
+        return 'u_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+      }
+
+      async function saveUserToFirebase(userObj) {
+        if (!userObj || !userObj.uid) return false;
+        try {
+          const res = await fetch(USERS_BASE_URL + '/' + encodeURIComponent(userObj.uid) + '.json', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              uid: userObj.uid,
+              name: userObj.name || '',
+              phone: userObj.phone || '',
+              sector: userObj.sector || '',
+              updatedAt: Date.now()
+            })
+          });
+          return res.ok;
+        } catch (e) {
+          console.error('User sync error:', e);
+          return false;
+        }
+      }
+
+      async function fetchRegisteredUsers() {
+        try {
+          const res = await fetch(USERS_LIST_URL + '?t=' + Date.now(), { cache: 'no-store' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+          if (!data || typeof data !== 'object') return [];
+          return Object.values(data)
+            .filter(u => u && typeof u === 'object')
+            .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
+        } catch (e) {
+          console.error('Users fetch error:', e);
+          return null;
+        }
+      }
+
+      async function loadAdminUsers() {
+        if (currentAdminRole !== 'full') return;
+        const listEl = document.getElementById('admin-users-list');
+        const countEl = document.getElementById('usersCount');
+        if (!listEl) return;
+
+        listEl.innerHTML = '<p style="color:var(--text-muted);font-size:13px;">جاري التحميل...</p>';
+        const users = await fetchRegisteredUsers();
+
+        if (users === null) {
+          listEl.innerHTML = '<p style="color:#fca5a5;font-size:13px;">تعذر جلب قائمة السكان حالياً.</p>';
+          return;
+        }
+
+        if (countEl) countEl.textContent = String(users.length);
+        if (!users.length) {
+          listEl.innerHTML = '<p style="color:var(--text-muted);font-size:13px;">لا يوجد سكان مسجلون بعد.</p>';
+          return;
+        }
+
+        listEl.innerHTML = users.map(u =>
+          '<div class="complaint-item">' +
+            '<strong style="color:var(--gold-light);font-size:14px;">' + escapeHtml(u.name || 'بدون اسم') + '</strong>' +
+            '<p style="font-size:12.5px;color:#e2efe9;margin-top:4px;">القطاع: ' + escapeHtml(u.sector || 'غير محدد') + '</p>' +
+            '<p style="font-size:12.5px;color:var(--text-muted);">الموبايل: ' + escapeHtml(u.phone || 'غير مسجل') + '</p>' +
+          '</div>'
+        ).join('');
+      }
+
       function loadSeenAnnIds() {
         try { const arr = JSON.parse(readStore(SEEN_ANN_KEY) || '[]'); return new Set(Array.isArray(arr) ? arr : []); } catch (e) { return new Set(); }
       }
@@ -824,6 +932,7 @@
         const rawComplaints = Array.isArray(base.complaints) ? base.complaints : defaultData.complaints;
         return {
           adminPassword: base.adminPassword || '1234',
+          moderatorPassword: base.moderatorPassword || '5678',
           user: loadLocalUser() || base.user || null,
           gasAgents: normalizeProviderList(base.gasAgents, defaultData.gasAgents),
           pharmacies: normalizeProviderList(base.pharmacies, defaultData.pharmacies),
@@ -843,18 +952,31 @@
 
       let appData;
       try {
-        const cached = JSON.parse(readStore('mukhaim_app_v9') || readStore('mukhaim_app_v8') || readStore('camp_state') || 'null');
+        const cached = JSON.parse(readStore('mukhaim_app_v10') || readStore('mukhaim_app_v9') || readStore('camp_state') || 'null');
         appData = normalizeData(cached || defaultData);
       } catch (e) {
         appData = normalizeData(defaultData);
       }
 
+      let currentAdminRole = null; // null | 'full' | 'moderator'
       let loggedProvider = null;
       let draftWorkDays = [6,0,1,2,3,4];
       let draftDutyDays = [];
       let toastTimer = null;
       let isFirstRemoteSync = true;
       let streamSource = null;
+
+      function applyAdminRolePermissions() {
+        const isFull = currentAdminRole === 'full';
+        const badge = document.getElementById('adminRoleBadge');
+        if (badge) {
+          badge.textContent = isFull ? 'إدارة كاملة' : 'مشرف';
+          badge.className = 'role-pill ' + (isFull ? 'role-full' : 'role-mod');
+        }
+        document.querySelectorAll('[data-full-only="1"]').forEach(btn => {
+          btn.style.display = isFull ? '' : 'none';
+        });
+      }
 
       function showInAppAlert(title, body) {
         const toast = document.getElementById('liveToast');
@@ -868,6 +990,7 @@
       function buildSharedPayload() {
         return {
           adminPassword: appData.adminPassword,
+          moderatorPassword: appData.moderatorPassword,
           gasAgents: appData.gasAgents,
           pharmacies: appData.pharmacies,
           clinics: appData.clinics,
@@ -882,7 +1005,7 @@
         const syncRemote = options.syncRemote !== false;
         appData.updatedAt = Date.now();
         appData.updatedBy = CLIENT_ID;
-        writeStore('mukhaim_app_v9', JSON.stringify(appData));
+        writeStore('mukhaim_app_v10', JSON.stringify(appData));
         if (appData.user) saveLocalUser(appData.user);
         renderAll();
         if (syncRemote && typeof saveSharedState === 'function') saveSharedState(buildSharedPayload());
@@ -898,7 +1021,7 @@
         const prevSrvSig = JSON.stringify({ f: appData.fuel, e: appData.elec, w: appData.water });
 
         appData = normalizeData({ ...appData, ...remote, user: loadLocalUser() || appData.user });
-        writeStore('mukhaim_app_v9', JSON.stringify(appData));
+        writeStore('mukhaim_app_v10', JSON.stringify(appData));
         renderAll();
 
         if (notifyOnDiff && remote.updatedBy && remote.updatedBy !== CLIENT_ID) {
@@ -1069,10 +1192,15 @@
       }
 
       function switchAdminSubTab(subName) {
+        if (currentAdminRole === 'moderator' && !MODERATOR_ALLOWED_TABS.has(subName)) {
+          subName = 'srv';
+        }
         document.querySelectorAll('.admin-subpage').forEach(p => p.classList.remove('active'));
-        document.getElementById('admintab-' + subName).classList.add('active');
+        const target = document.getElementById('admintab-' + subName);
+        if (target) target.classList.add('active');
         document.querySelectorAll('.admin-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.admintab === subName));
         if (subName === 'stats') loadAnalyticsStats();
+        if (subName === 'users' && currentAdminRole === 'full') loadAdminUsers();
       }
 
       function syncProviderManualVisibility() {
@@ -1215,6 +1343,7 @@
       document.getElementById('providerCategorySelect').addEventListener('change', syncProviderLoginLabelsAndOptions);
       document.getElementById('adminProviderCatSelect').addEventListener('change', renderAdminProvidersList);
       document.getElementById('btnRefreshStats').addEventListener('click', loadAnalyticsStats);
+      document.getElementById('btnRefreshUsers').addEventListener('click', loadAdminUsers);
       document.getElementById('btnEnableNotif').addEventListener('click', requestDeviceNotificationPermission);
 
       document.getElementById('providerWorkDaysGrid').addEventListener('click', function (e) {
@@ -1249,14 +1378,24 @@
         if (item && !item.read) { item.read = true; saveData({ syncRemote: false }); }
       });
 
-      document.getElementById('btnRegister').addEventListener('click', function () {
+      document.getElementById('btnRegister').addEventListener('click', async function () {
         const name = document.getElementById('regName').value.trim();
         if (!name) return alert('يرجى إدخال الاسم الكامل');
-        appData.user = { name, phone: document.getElementById('regPhone').value.trim(), sector: document.getElementById('regSector').value.trim() };
+
+        const uid = getOrCreateUserUid();
+        appData.user = {
+          uid,
+          name,
+          phone: document.getElementById('regPhone').value.trim(),
+          sector: document.getElementById('regSector').value.trim()
+        };
+
         saveLocalUser(appData.user);
         saveData({ syncRemote: false });
         requestDeviceNotificationPermission();
-        alert('تم تسجيل الحساب بنجاح');
+
+        const synced = await saveUserToFirebase(appData.user);
+        alert(synced ? 'تم تسجيل الحساب ومزامنته بنجاح' : 'تم حفظ الحساب محلياً، وسيُعاد المحاولة عند توفر الاتصال');
       });
 
       document.getElementById('btnProviderLogin').addEventListener('click', function () {
@@ -1361,6 +1500,7 @@
       });
 
       document.getElementById('btnAddProvider').addEventListener('click', function () {
+        if (currentAdminRole !== 'full') return alert('هذه الصلاحية للإدارة الكاملة فقط');
         const cat = document.getElementById('adminProviderCatSelect').value || 'gasAgents';
         const name = document.getElementById('new-pr-name').value.trim();
         const pass = document.getElementById('new-pr-pass').value.trim();
@@ -1387,6 +1527,7 @@
       });
 
       document.getElementById('admin-providers-list').addEventListener('click', function (e) {
+        if (currentAdminRole !== 'full') return;
         const saveBtn = e.target.closest('[data-save-provider-admin]');
         if (saveBtn) {
           const [cat, rawId] = saveBtn.dataset.saveProviderAdmin.split(':');
@@ -1418,20 +1559,33 @@
       });
 
       document.getElementById('btnUnlockAdmin').addEventListener('click', function () {
-        if (document.getElementById('adminPass').value.trim() === appData.adminPassword) {
-          document.getElementById('admin-login-box').style.display = 'none';
-          document.getElementById('admin-panel').style.display = 'block';
-          loadAnalyticsStats();
-        } else alert('رمز الإدارة غير صحيح');
+        const selectedRole = document.getElementById('adminRoleSelect').value;
+        const enteredPass = document.getElementById('adminPass').value.trim();
+
+        if (selectedRole === 'full') {
+          if (enteredPass !== appData.adminPassword) return alert('رمز الإدارة الكاملة غير صحيح');
+          currentAdminRole = 'full';
+        } else {
+          if (enteredPass !== appData.moderatorPassword) return alert('رمز المشرف غير صحيح');
+          currentAdminRole = 'moderator';
+        }
+
+        document.getElementById('admin-login-box').style.display = 'none';
+        document.getElementById('admin-panel').style.display = 'block';
+        applyAdminRolePermissions();
+        switchAdminSubTab('srv');
+        loadAnalyticsStats();
       });
 
       document.getElementById('btnLockAdmin').addEventListener('click', function () {
+        currentAdminRole = null;
         document.getElementById('admin-panel').style.display = 'none';
         document.getElementById('admin-login-box').style.display = 'block';
         document.getElementById('adminPass').value = '';
       });
 
       document.getElementById('btnSaveServices').addEventListener('click', function () {
+        if (!currentAdminRole) return;
         appData.fuel = document.getElementById('edit-fuel').value;
         appData.elec = document.getElementById('edit-elec').value;
         appData.water = document.getElementById('edit-water').value;
@@ -1441,6 +1595,7 @@
       });
 
       document.getElementById('btnAddAnn').addEventListener('click', function () {
+        if (!currentAdminRole) return;
         const title = document.getElementById('new-ann-title').value.trim();
         const body = document.getElementById('new-ann-body').value.trim();
         if (!title || !body) return alert('أدخل العنوان والنص');
@@ -1454,6 +1609,7 @@
       });
 
       document.getElementById('admin-announcements-list').addEventListener('click', function (e) {
+        if (!currentAdminRole) return;
         const editBtn = e.target.closest('[data-edit-ann]');
         if (editBtn) {
           const id = Number(editBtn.dataset.editAnn);
@@ -1472,6 +1628,7 @@
       });
 
       document.getElementById('btnChangeAdminPass').addEventListener('click', function () {
+        if (currentAdminRole !== 'full') return alert('هذه الصلاحية للإدارة الكاملة فقط');
         const oldPass = document.getElementById('oldAdminPass').value.trim();
         const newPass = document.getElementById('newAdminPass').value.trim();
         const confirmPass = document.getElementById('confirmAdminPass').value.trim();
@@ -1481,7 +1638,19 @@
         appData.adminPassword = newPass;
         saveData();
         ['oldAdminPass','newAdminPass','confirmAdminPass'].forEach(id => document.getElementById(id).value = '');
-        alert('تم تغيير كلمة سر الإدارة بنجاح');
+        alert('تم تغيير رمز الإدارة الكاملة بنجاح');
+      });
+
+      document.getElementById('btnChangeModPass').addEventListener('click', function () {
+        if (currentAdminRole !== 'full') return alert('هذه الصلاحية للإدارة الكاملة فقط');
+        const newPass = document.getElementById('newModPass').value.trim();
+        const confirmPass = document.getElementById('confirmModPass').value.trim();
+        if (newPass.length < 4) return alert('يجب أن يتكون رمز المشرف من 4 خانات على الأقل');
+        if (newPass !== confirmPass) return alert('رمز المشرف وتأكيده غير متطابقين');
+        appData.moderatorPassword = newPass;
+        saveData();
+        ['newModPass','confirmModPass'].forEach(id => document.getElementById(id).value = '');
+        alert('تم حفظ رمز المشرف بنجاح');
       });
 
       document.getElementById('btnSendComplaint').addEventListener('click', function () {
@@ -1495,6 +1664,7 @@
       });
 
       document.getElementById('admin-complaints-list').addEventListener('click', function (e) {
+        if (!currentAdminRole) return;
         const approveBtn = e.target.closest('[data-toggle-approve]');
         if (approveBtn) {
           const item = appData.complaints.find(c => c.id === Number(approveBtn.dataset.toggleApprove));
