@@ -13,9 +13,8 @@
   <link rel="manifest" href="./manifest.json" />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 
-  <!-- OneSignal Web Push SDK (يتطلب App ID صحيح من لوحة OneSignal لإشعارات الخلفية) -->
+  <!-- OneSignal Web Push SDK -->
   <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-  
 
   <script>
     window.ONESIGNAL_APP_ID = "cec8ae34-60fa-4ff6-a353-f6e2d715d7cb";
@@ -27,12 +26,11 @@
           return;
         }
 
-                await OneSignal.init({
+        await OneSignal.init({
           appId: window.ONESIGNAL_APP_ID,
           notifyButton: { enable: false },
           allowLocalhostAsSecureOrigin: true
         });
-
 
         console.log("OneSignal initialized successfully");
 
@@ -44,7 +42,6 @@
         const msg = err && err.message ? err.message : String(err);
         console.error("OneSignal error:", msg);
 
-        // تجاهل إظهار بانر 404 المزعج إذا كان السبب مسار الجذر فقط
         if (msg.includes("404") && msg.includes("OneSignalSDKWorker.js")) {
           return;
         }
@@ -57,8 +54,6 @@
       }
     });
   </script>
-
-  
 
   <script>
     const DB_BASE = "https://adeen-92ed5-default-rtdb.asia-southeast1.firebasedatabase.app";
@@ -154,16 +149,25 @@
     .card-right { display: flex; align-items: center; gap: 12px; width: 100%; }
     .icon-box { width: 44px; height: 44px; border-radius: 13px; background: rgba(255, 255, 255, 0.08); display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
     .card-info { flex: 1; }
-    .card-info h4 { font-size: 15px; font-weight: 700; margin-bottom: 3px; display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+    .card-info h4 { font-size: 15px; font-weight: 700; margin-bottom: 5px; display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
     .card-info p { font-size: 12.5px; color: var(--text-muted); line-height: 1.45; }
     .unread-pill { font-size: 11px; padding: 1px 8px; border-radius: 999px; background: rgba(212, 185, 130, 0.2); border: 1px solid var(--gold); color: var(--gold-light); }
 
-    .gas-status { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; padding: 2px 10px; border-radius: 20px; white-space: nowrap; }
+    .status-badges { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .gas-status { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 20px; white-space: nowrap; }
     .gas-open { background: rgba(39, 174, 96, 0.18); border: 1px solid #2ecc71; color: #6ee7b7; }
     .gas-closed { background: rgba(231, 76, 60, 0.16); border: 1px solid #e74c3c; color: #fca5a5; }
-    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    .shop-open { background: rgba(56, 189, 248, 0.16); border: 1px solid #38bdf8; color: #bae6fd; }
+    .shop-closed { background: rgba(148, 163, 184, 0.16); border: 1px solid #94a3b8; color: #cbd5e1; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
     .dot-green { background: #2ecc71; box-shadow: 0 0 8px #2ecc71; }
     .dot-red { background: #e74c3c; }
+    .dot-blue { background: #38bdf8; box-shadow: 0 0 6px #38bdf8; }
+    .dot-gray { background: #94a3b8; }
+
+    .toggle-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .toggle-box { background: rgba(0,0,0,0.28); border: 1px solid var(--card-border); border-radius: 12px; padding: 10px; }
+    .toggle-box label { display: block; font-size: 12.5px; color: var(--gold-light); margin-bottom: 6px; font-weight: 700; }
 
     .emergency-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 20px; padding: 12px; }
     .em-box { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 14px; padding: 12px 6px; text-align: center; text-decoration: none; color: #fff; }
@@ -261,18 +265,18 @@
       <div class="card"><div class="card-right"><div class="icon-box">&#128167;</div><div class="card-info"><h4>المياه</h4><p id="srv-water"></p></div></div></div>
     </div>
 
-    <!-- ================= التعميمات ================= -->
+    <!-- ================= أخبار المخيم ================= -->
     <div id="page-announcements" class="page">
       <div class="section-header" style="margin-top:0;">
-        <div class="section-title">تعميمات وقناة الحي</div>
+        <div class="section-title">أخبار المخيم وقناة الحي</div>
         <button class="btn btn-outline btn-small" id="btnMarkAllRead" style="margin:0;">قراءة جميع الإشعارات</button>
       </div>
       <div id="announcements-list"></div>
     </div>
 
-    <!-- ================= صوتك للمختار ================= -->
+    <!-- ================= صوتك للجنة الحي ================= -->
     <div id="page-admin" class="page">
-      <div class="section-header" style="margin-top:0;"><div class="section-title">صوتك للمختار ولجنة الحي</div></div>
+      <div class="section-header" style="margin-top:0;"><div class="section-title">صوتك للجنة الحي</div></div>
       <div class="hero-card">
         <div class="form-group"><input type="text" id="compName" placeholder="الاسم (اختياري)" /></div>
         <div class="form-group"><textarea id="compText" rows="3" placeholder="اكتب الشكوى أو الاقتراح..."></textarea></div>
@@ -289,7 +293,7 @@
         <div id="accountSummary" class="status-box" style="display:none;"></div>
         <div class="form-group">
           <label>الاسم الكامل</label>
-          <input type="text" id="regName" placeholder="  مثال: محمد طه محمد" />
+          <input type="text" id="regName" placeholder="مثال: محمد طه محمد" />
         </div>
         <div class="form-group">
           <label>رقم الموبايل</label>
@@ -327,12 +331,21 @@
           <button class="btn btn-outline btn-small" id="btnAgentLogout" style="margin:0;">خروج</button>
         </div>
 
-        <div class="form-group">
-          <label>حالة الغاز والمحل الآن</label>
-          <select id="agentStatusSelect">
-            <option value="open">متوفر غاز والمحل مفتوح</option>
-            <option value="closed">لا يوجد غاز / المحل مغلق</option>
-          </select>
+        <div class="toggle-grid">
+          <div class="toggle-box">
+            <label for="agentGasSelect">توفر الغاز</label>
+            <select id="agentGasSelect">
+              <option value="available">متوفر غاز</option>
+              <option value="unavailable">غير متوفر</option>
+            </select>
+          </div>
+          <div class="toggle-box">
+            <label for="agentShopSelect">حالة المحل</label>
+            <select id="agentShopSelect">
+              <option value="open">المحل مفتوح</option>
+              <option value="closed">المحل مغلق</option>
+            </select>
+          </div>
         </div>
 
         <div class="form-group">
@@ -370,7 +383,7 @@
         <div class="admin-tabs">
           <button class="admin-tab-btn active" data-admintab="srv">الخدمات</button>
           <button class="admin-tab-btn" data-admintab="agents">المعتمدون</button>
-          <button class="admin-tab-btn" data-admintab="ann">التعميمات</button>
+          <button class="admin-tab-btn" data-admintab="ann">أخبار المخيم</button>
           <button class="admin-tab-btn" data-admintab="cmp">الشكاوى</button>
           <button class="admin-tab-btn" data-admintab="sec">كلمة السر</button>
         </div>
@@ -387,13 +400,13 @@
         </div>
 
         <div id="admintab-ann" class="admin-subpage">
-          <h4 style="color:var(--gold-light); font-size:14px; margin-bottom:8px;">نشر تعميم وإرسال إشعار</h4>
-          <div class="form-group"><input type="text" id="new-ann-title" placeholder="عنوان التعميم" /></div>
-          <div class="form-group"><textarea id="new-ann-body" rows="2" placeholder="نص التعميم"></textarea></div>
-          <button class="btn" id="btnAddAnn">نشر التعميم وإرسال الإشعار</button>
+          <h4 style="color:var(--gold-light); font-size:14px; margin-bottom:8px;">نشر خبر وإرسال إشعار</h4>
+          <div class="form-group"><input type="text" id="new-ann-title" placeholder="عنوان الخبر" /></div>
+          <div class="form-group"><textarea id="new-ann-body" rows="2" placeholder="نص الخبر"></textarea></div>
+          <button class="btn" id="btnAddAnn">نشر الخبر وإرسال الإشعار</button>
 
           <hr style="border-color:var(--card-border); margin:16px 0;" />
-          <h4 style="color:var(--gold-light); font-size:14px; margin-bottom:8px;">التعميمات المنشورة (تعديل / حذف)</h4>
+          <h4 style="color:var(--gold-light); font-size:14px; margin-bottom:8px;">الأخبار المنشورة (تعديل / حذف)</h4>
           <div id="admin-announcements-list"></div>
         </div>
 
@@ -416,7 +429,7 @@
   <nav class="bottom-nav">
     <button class="nav-item active" data-tab="home"><span>&#127968;</span><span>الرئيسية</span></button>
     <button class="nav-item" data-tab="services"><span>&#8862;</span><span>الخدمات</span></button>
-    <button class="nav-item" data-tab="announcements"><span>&#128226;</span><span>التعميمات</span></button>
+    <button class="nav-item" data-tab="announcements"><span>&#128226;</span><span>أخبار المخيم</span></button>
     <button class="nav-item" data-tab="admin"><span>&#128737;</span><span>الإدارة</span></button>
     <button class="nav-item" data-tab="account"><span>&#128100;</span><span>حسابي</span></button>
   </nav>
@@ -441,11 +454,11 @@
         adminPassword: '1234',
         user: null,
         gasAgents: [
-          { id: 1, name: 'المعتمد الأول', available: true, hours: 'مفتوح اليوم: من 1:00 ظهراً حتى 5:00 مساءً', note: 'الشارع الرئيسي - التوزيع حسب الدور', password: '' },
-          { id: 2, name: 'المعتمد الثاني', available: false, hours: 'يفتح غداً الساعة 10:00 صباحاً', note: 'قرب المسجد الكبير - لا يتوفر غاز حالياً', password: '' },
-          { id: 3, name: 'المعتمد الثالث', available: true, hours: 'مفتوح الآن: حتى الساعة 4:00 عصراً', note: 'القطاع الجنوبي - إحضار البطاقة الذكية', password: '' }
+          { id: 1, name: 'المعتمد الأول', gasAvailable: true, shopOpen: true, hours: 'مفتوح اليوم: من 1:00 ظهراً حتى 5:00 مساءً', note: 'الشارع الرئيسي - التوزيع حسب الدور', password: '' },
+          { id: 2, name: 'المعتمد الثاني', gasAvailable: false, shopOpen: false, hours: 'يفتح غداً الساعة 10:00 صباحاً', note: 'قرب المسجد الكبير - لا يتوفر غاز حالياً', password: '' },
+          { id: 3, name: 'المعتمد الثالث', gasAvailable: true, shopOpen: true, hours: 'مفتوح الآن: حتى الساعة 4:00 عصراً', note: 'القطاع الجنوبي - إحضار البطاقة الذكية', password: '' }
         ],
-        fuel: 'توزيع الدفعة الحالية • راجع قائمة المستفيدين لدى المختار',
+        fuel: 'توزيع الدفعة الحالية • راجع قائمة المستفيدين لدى لجنة الحي',
         elec: 'الجاية: الساعة 2:30 • حسب برنامج التقنين',
         water: 'الضخ القادم: غداً صباحاً لقطاع الحي',
         announcements: [
@@ -492,11 +505,25 @@
         } catch (e) {}
       }
 
+      function normalizeAgent(a, fallback) {
+        const legacyAvailable = typeof a.available === 'boolean' ? a.available : fallback.gasAvailable;
+        return {
+          id: a.id || fallback.id,
+          name: a.name || fallback.name,
+          gasAvailable: typeof a.gasAvailable === 'boolean' ? a.gasAvailable : legacyAvailable,
+          shopOpen: typeof a.shopOpen === 'boolean' ? a.shopOpen : legacyAvailable,
+          hours: a.hours || fallback.hours,
+          note: a.note || '',
+          password: a.password || ''
+        };
+      }
+
       function normalizeData(source) {
         const base = source && typeof source === 'object' ? source : {};
-        const agents = Array.isArray(base.gasAgents) && base.gasAgents.length === 3
+        const rawAgents = Array.isArray(base.gasAgents) && base.gasAgents.length === 3
           ? base.gasAgents
           : defaultData.gasAgents;
+        const agents = rawAgents.map((a, idx) => normalizeAgent(a, defaultData.gasAgents[idx] || defaultData.gasAgents[0]));
 
         return {
           adminPassword: base.adminPassword || '1234',
@@ -586,7 +613,7 @@
           if (newestAnn) {
             seen.add(newestAnn.id);
             saveSeenAnnIds(seen);
-            showInAppAlert('تعميم جديد: ' + newestAnn.title, newestAnn.body);
+            showInAppAlert('خبر جديد: ' + newestAnn.title, newestAnn.body);
             sendDeviceNotification(newestAnn.title, newestAnn.body);
             return;
           }
@@ -656,16 +683,22 @@
       }
 
       async function requestDeviceNotificationPermission() {
-        if (
-          window.OneSignalDeferred &&
-          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(window.ONESIGNAL_APP_ID || '')
-        ) {
-          window.OneSignalDeferred.push(async function(OneSignal) {
-            await OneSignal.Notifications.requestPermission();
-            updateNotifPermissionLabel();
-          });
-          return;
-        }
+        try {
+          if (
+            window.OneSignalDeferred &&
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(window.ONESIGNAL_APP_ID || '')
+          ) {
+            window.OneSignalDeferred.push(async function(OneSignal) {
+              await OneSignal.Notifications.requestPermission();
+              if (OneSignal.User && OneSignal.User.PushSubscription) {
+                await OneSignal.User.PushSubscription.optIn();
+              }
+              updateNotifPermissionLabel();
+            });
+            return;
+          }
+        } catch (e) {}
+
         if (!('Notification' in window)) {
           alert('متصفحك لا يدعم إشعارات الجهاز');
           return;
@@ -698,16 +731,20 @@
       }
 
       function renderGasAgentCard(agent) {
-        const badgeHtml = agent.available
-          ? '<span class="gas-status gas-open"><span class="dot dot-green"></span>متوفر ومفتوح</span>'
-          : '<span class="gas-status gas-closed"><span class="dot dot-red"></span>غير متوفر / مغلق</span>';
+        const gasBadge = agent.gasAvailable
+          ? '<span class="gas-status gas-open"><span class="dot dot-green"></span>متوفر غاز</span>'
+          : '<span class="gas-status gas-closed"><span class="dot dot-red"></span>غير متوفر</span>';
+
+        const shopBadge = agent.shopOpen
+          ? '<span class="gas-status shop-open"><span class="dot dot-blue"></span>المحل مفتوح</span>'
+          : '<span class="gas-status shop-closed"><span class="dot dot-gray"></span>المحل مغلق</span>';
 
         return (
           '<div class="card">' +
             '<div class="card-right">' +
               '<div class="icon-box">&#128293;</div>' +
               '<div class="card-info">' +
-                '<h4><span>' + escapeHtml(agent.name) + '</span>' + badgeHtml + '</h4>' +
+                '<h4><span>' + escapeHtml(agent.name) + '</span><span class="status-badges">' + gasBadge + shopBadge + '</span></h4>' +
                 '<p style="color:#e2efe9; font-weight:600;">&#128337; ' + escapeHtml(agent.hours) + '</p>' +
                 '<p>' + escapeHtml(agent.note) + '</p>' +
               '</div>' +
@@ -812,7 +849,7 @@
                 '<p style="font-size:13.5px;color:#e0ece8;">' + escapeHtml(a.body) + '</p>' +
               '</div>'
             ).join('')
-          : '<p style="color:var(--text-muted);font-size:13px;">لا توجد تعميمات منشورة حالياً.</p>';
+          : '<p style="color:var(--text-muted);font-size:13px;">لا توجد أخبار منشورة حالياً.</p>';
 
         document.getElementById('admin-announcements-list').innerHTML = appData.announcements.length
           ? appData.announcements.map(a =>
@@ -829,7 +866,7 @@
                 '</div>' +
               '</div>'
             ).join('')
-          : '<p style="color:var(--text-muted);font-size:13px;">لا توجد تعميمات للتعديل.</p>';
+          : '<p style="color:var(--text-muted);font-size:13px;">لا توجد أخبار للتعديل.</p>';
 
         document.getElementById('complaints-list').innerHTML = appData.complaints.map(c =>
           '<div class="complaint-item">' +
@@ -906,7 +943,8 @@
           document.getElementById('agent-login-box').style.display = 'none';
           document.getElementById('agent-panel').style.display = 'block';
           document.getElementById('agentPanelTitle').textContent = 'لوحة: ' + agent.name;
-          document.getElementById('agentStatusSelect').value = agent.available ? 'open' : 'closed';
+          document.getElementById('agentGasSelect').value = agent.gasAvailable ? 'available' : 'unavailable';
+          document.getElementById('agentShopSelect').value = agent.shopOpen ? 'open' : 'closed';
           document.getElementById('agentHoursInput').value = agent.hours;
           document.getElementById('agentNoteInput').value = agent.note;
         } else {
@@ -924,11 +962,15 @@
       document.getElementById('btnSaveAgentSettings').addEventListener('click', function () {
         const agent = appData.gasAgents.find(a => a.id === loggedAgentId);
         if (!agent) return;
-        agent.available = document.getElementById('agentStatusSelect').value === 'open';
+        agent.gasAvailable = document.getElementById('agentGasSelect').value === 'available';
+        agent.shopOpen = document.getElementById('agentShopSelect').value === 'open';
         agent.hours = document.getElementById('agentHoursInput').value.trim() || 'غير محدد';
         agent.note = document.getElementById('agentNoteInput').value.trim();
         saveData();
-        const msg = (agent.available ? 'متوفر غاز والمحل مفتوح' : 'غير متوفر غاز / المحل مغلق') + ' - ' + agent.hours;
+
+        const gasText = agent.gasAvailable ? 'متوفر غاز' : 'غير متوفر';
+        const shopText = agent.shopOpen ? 'المحل مفتوح' : 'المحل مغلق';
+        const msg = gasText + ' • ' + shopText + ' - ' + agent.hours;
         showInAppAlert(agent.name, msg);
         sendDeviceNotification(agent.name, msg);
         alert('تم تحديث حالة المحل ومزامنتها للجميع');
@@ -999,7 +1041,7 @@
         saveData();
         showInAppAlert(title, body);
         sendDeviceNotification(title, body);
-        alert('تم نشر التعميم ومزامنته للجميع');
+        alert('تم نشر الخبر ومزامنته للجميع');
       });
 
       document.getElementById('admin-announcements-list').addEventListener('click', function (e) {
@@ -1016,7 +1058,7 @@
             item.date = 'معدّل';
             item.read = false;
             saveData();
-            alert('تم حفظ تعديل التعميم');
+            alert('تم حفظ تعديل الخبر');
           }
           return;
         }
@@ -1024,7 +1066,7 @@
         const delBtn = e.target.closest('[data-del-ann]');
         if (delBtn) {
           const id = Number(delBtn.dataset.delAnn);
-          if (confirm('هل أنت متأكد من حذف هذا التعميم؟')) {
+          if (confirm('هل أنت متأكد من حذف هذا الخبر؟')) {
             appData.announcements = appData.announcements.filter(a => a.id !== id);
             saveData();
           }
