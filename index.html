@@ -390,22 +390,41 @@
               </select>
             </div>
             <div class="toggle-box">
-              <label id="providerOpenLabel" for="providerOpenSelect">حالة الدوام</label>
-              <select id="providerOpenSelect">
-                <option value="open">مفتوح</option>
-                <option value="closed">مغلق</option>
+              <label id="providerOpenModeLabel" for="providerOpenModeSelect">تشغيل (مفتوح / مغلق)</label>
+              <select id="providerOpenModeSelect">
+                <option value="auto">تلقائي حسب المواعيد</option>
+                <option value="manual">يدوي (ثابت)</option>
               </select>
             </div>
           </div>
 
+          <div class="form-group" id="providerManualOpenGroup" style="display:none;">
+            <label id="providerOpenLabel" for="providerOpenSelect">حالة الدوام اليدوية</label>
+            <select id="providerOpenSelect">
+              <option value="open">مفتوح</option>
+              <option value="closed">مغلق</option>
+            </select>
+          </div>
+
+          <div class="toggle-grid">
+            <div class="toggle-box">
+              <label for="providerOpenTime">وقت الفتح</label>
+              <input type="time" id="providerOpenTime" />
+            </div>
+            <div class="toggle-box">
+              <label for="providerCloseTime">وقت الإغلاق</label>
+              <input type="time" id="providerCloseTime" />
+            </div>
+          </div>
+
           <div class="form-group">
-            <label>أوقات الدوام والاستقبال</label>
-            <input type="text" id="providerHoursInput" placeholder="مثال: اليوم من 1:00 ظهراً حتى 5:00 مساءً" />
+            <label>وصف إضافي لأوقات الدوام (اختياري)</label>
+            <input type="text" id="providerHoursInput" placeholder="مثال: عدا الجمعة • التوزيع حسب الدور" />
           </div>
 
           <div class="form-group">
             <label>العنوان / التخصص / ملاحظة للسكان</label>
-            <input type="text" id="providerNoteInput" placeholder="مثال: الشارع الرئيسي - التوزيع حسب الدور" />
+            <input type="text" id="providerNoteInput" placeholder="مثال: الشارع الرئيسي - إحضار البطاقة" />
           </div>
 
           <button class="btn" id="btnSaveProviderSettings">حفظ وتحديث الحالة للجميع</button>
@@ -463,8 +482,18 @@
               <div class="form-group" style="margin-bottom:8px;">
                 <input type="text" id="new-pr-name" placeholder="الاسم (مثال: صيدلية النور أو عيادة القلب)" />
               </div>
+              <div class="toggle-grid" style="margin-bottom:8px;">
+                <div class="toggle-box">
+                  <label for="new-pr-open-time">وقت الفتح</label>
+                  <input type="time" id="new-pr-open-time" value="09:00" />
+                </div>
+                <div class="toggle-box">
+                  <label for="new-pr-close-time">وقت الإغلاق</label>
+                  <input type="time" id="new-pr-close-time" value="17:00" />
+                </div>
+              </div>
               <div class="form-group" style="margin-bottom:8px;">
-                <input type="text" id="new-pr-hours" placeholder="أوقات الدوام (اختياري)" />
+                <input type="text" id="new-pr-hours" placeholder="وصف إضافي للدوام (اختياري)" />
               </div>
               <div class="form-group" style="margin-bottom:8px;">
                 <input type="text" id="new-pr-note" placeholder="العنوان أو التخصص أو ملاحظة (اختياري)" />
@@ -553,8 +582,8 @@
           availOn: 'متوفر غاز',
           availOff: 'غير متوفر',
           openLabel: 'حالة المحل',
-          openOn: 'المحل مفتوح',
-          openOff: 'المحل مغلق'
+          openOn: 'مفتوح الآن',
+          openOff: 'مغلق'
         },
         pharmacies: {
           label: 'الصيدليات',
@@ -564,8 +593,8 @@
           availOn: 'متوفرة أدوية',
           availOff: 'نقص أدوية',
           openLabel: 'حالة الصيدلية',
-          openOn: 'الصيدلية مفتوحة',
-          openOff: 'الصيدلية مغلقة'
+          openOn: 'مفتوحة الآن',
+          openOff: 'مغلقة'
         },
         clinics: {
           label: 'عيادات الأطباء',
@@ -575,28 +604,69 @@
           availOn: 'يستقبل مرضى',
           availOff: 'متوقف حالياً',
           openLabel: 'حالة العيادة',
-          openOn: 'العيادة مفتوحة',
-          openOff: 'العيادة مغلقة'
+          openOn: 'مفتوحة الآن',
+          openOff: 'مغلقة'
         }
       };
+
+      function parseMinutes(hhmm) {
+        if (!hhmm || typeof hhmm !== 'string') return null;
+        const parts = hhmm.split(':');
+        if (parts.length < 2) return null;
+        const h = Number(parts[0]);
+        const m = Number(parts[1]);
+        if (Number.isNaN(h) || Number.isNaN(m) || h < 0 || h > 23 || m < 0 || m > 59) return null;
+        return h * 60 + m;
+      }
+
+      function isProviderOpenNow(item) {
+        if (item.openMode === 'manual') {
+          return Boolean(item.shopOpen);
+        }
+        const openMin = parseMinutes(item.openTime);
+        const closeMin = parseMinutes(item.closeTime);
+        if (openMin === null || closeMin === null) {
+          return Boolean(item.shopOpen);
+        }
+        const now = new Date();
+        const nowMin = now.getHours() * 60 + now.getMinutes();
+        if (openMin === closeMin) return true;
+        if (openMin < closeMin) {
+          return nowMin >= openMin && nowMin < closeMin;
+        }
+        // دوام عابر لمنتصف الليل (مثال 20:00 إلى 02:00)
+        return nowMin >= openMin || nowMin < closeMin;
+      }
+
+      function formatHoursSummary(item) {
+        const range = (item.openTime && item.closeTime)
+          ? (item.openTime + ' - ' + item.closeTime)
+          : '';
+        const modeTag = item.openMode === 'manual' ? 'يدوي' : 'تلقائي';
+        const parts = [];
+        if (range) parts.push(range);
+        if (item.hours) parts.push(item.hours);
+        parts.push('(' + modeTag + ')');
+        return parts.join(' • ');
+      }
 
       const defaultData = {
         adminPassword: '1234',
         user: null,
         gasAgents: [
-          { id: 1, name: 'المعتمد الأول', gasAvailable: true, shopOpen: true, hours: 'مفتوح اليوم: من 1:00 ظهراً حتى 5:00 مساءً', note: 'الشارع الرئيسي - التوزيع حسب الدور', password: '' },
-          { id: 2, name: 'المعتمد الثاني', gasAvailable: false, shopOpen: false, hours: 'يفتح غداً الساعة 10:00 صباحاً', note: 'قرب المسجد الكبير - لا يتوفر غاز حالياً', password: '' },
-          { id: 3, name: 'المعتمد الثالث', gasAvailable: true, shopOpen: true, hours: 'مفتوح الآن: حتى الساعة 4:00 عصراً', note: 'القطاع الجنوبي - إحضار البطاقة الذكية', password: '' }
+          { id: 1, name: 'المعتمد الأول', gasAvailable: true, shopOpen: true, openMode: 'auto', openTime: '13:00', closeTime: '17:00', hours: 'التوزيع حسب الدور', note: 'الشارع الرئيسي', password: '' },
+          { id: 2, name: 'المعتمد الثاني', gasAvailable: false, shopOpen: false, openMode: 'auto', openTime: '10:00', closeTime: '14:00', hours: 'قرب المسجد الكبير', note: 'لا يتوفر غاز حالياً', password: '' },
+          { id: 3, name: 'المعتمد الثالث', gasAvailable: true, shopOpen: true, openMode: 'auto', openTime: '09:00', closeTime: '16:00', hours: 'إحضار البطاقة الذكية', note: 'القطاع الجنوبي', password: '' }
         ],
         pharmacies: [
-          { id: 1, name: 'صيدلية العائدين', gasAvailable: true, shopOpen: true, hours: 'مفتوحة اليوم: 9:00 ص - 9:00 م', note: 'الشارع الرئيسي - أدوية عامة وإسعافات', password: '' },
-          { id: 2, name: 'صيدلية الشفاء', gasAvailable: true, shopOpen: false, hours: 'تفتح الساعة 4:00 عصراً', note: 'قرب المسجد الكبير', password: '' },
-          { id: 3, name: 'صيدلية المناوبة', gasAvailable: false, shopOpen: true, hours: 'مفتوحة للحالات الطارئة', note: 'القطاع الجنوبي', password: '' }
+          { id: 1, name: 'صيدلية العائدين', gasAvailable: true, shopOpen: true, openMode: 'auto', openTime: '09:00', closeTime: '21:00', hours: 'أدوية عامة وإسعافات', note: 'الشارع الرئيسي', password: '' },
+          { id: 2, name: 'صيدلية الشفاء', gasAvailable: true, shopOpen: false, openMode: 'auto', openTime: '16:00', closeTime: '22:00', hours: 'قرب المسجد الكبير', note: '', password: '' },
+          { id: 3, name: 'صيدلية المناوبة', gasAvailable: false, shopOpen: true, openMode: 'manual', openTime: '20:00', closeTime: '08:00', hours: 'للحالات الطارئة', note: 'القطاع الجنوبي', password: '' }
         ],
         clinics: [
-          { id: 1, name: 'عيادة الطب العام', gasAvailable: true, shopOpen: true, hours: 'اليوم: 10:00 ص - 3:00 ظهراً', note: 'الشارع الرئيسي - معاينات عامة', password: '' },
-          { id: 2, name: 'عيادة الأطفال', gasAvailable: true, shopOpen: false, hours: 'تفتح غداً الساعة 11:00 ص', note: 'القطاع الأوسط', password: '' },
-          { id: 3, name: 'عيادة الأسنان', gasAvailable: false, shopOpen: false, hours: 'بانتظار تحديد الموعد', note: 'قرب المركز الصحي', password: '' }
+          { id: 1, name: 'عيادة الطب العام', gasAvailable: true, shopOpen: true, openMode: 'auto', openTime: '10:00', closeTime: '15:00', hours: 'معاينات عامة', note: 'الشارع الرئيسي', password: '' },
+          { id: 2, name: 'عيادة الأطفال', gasAvailable: true, shopOpen: false, openMode: 'auto', openTime: '11:00', closeTime: '16:00', hours: 'القطاع الأوسط', note: '', password: '' },
+          { id: 3, name: 'عيادة الأسنان', gasAvailable: false, shopOpen: false, openMode: 'manual', openTime: '09:00', closeTime: '13:00', hours: 'قرب المركز الصحي', note: '', password: '' }
         ],
         fuel: 'توزيع الدفعة الحالية • راجع قائمة المستفيدين لدى لجنة الحي',
         elec: 'الجاية: الساعة 2:30 • حسب برنامج التقنين',
@@ -734,14 +804,17 @@
       function normalizeProviderList(rawList, fallbackList) {
         if (!Array.isArray(rawList)) return fallbackList.map(x => ({ ...x }));
         return rawList.map((item, idx) => {
-          const fb = fallbackList[idx] || fallbackList[0] || { gasAvailable: false, shopOpen: false, hours: '', note: '', password: '' };
+          const fb = fallbackList[idx] || fallbackList[0] || { gasAvailable: false, shopOpen: false, openMode: 'auto', openTime: '09:00', closeTime: '17:00', hours: '', note: '', password: '' };
           const legacyAvailable = typeof item.available === 'boolean' ? item.available : fb.gasAvailable;
           return {
             id: item.id || (Date.now() + idx),
             name: item.name || fb.name || ('حساب #' + (idx + 1)),
             gasAvailable: typeof item.gasAvailable === 'boolean' ? item.gasAvailable : legacyAvailable,
             shopOpen: typeof item.shopOpen === 'boolean' ? item.shopOpen : legacyAvailable,
-            hours: item.hours || fb.hours || 'غير محدد',
+            openMode: item.openMode === 'manual' ? 'manual' : 'auto',
+            openTime: item.openTime || fb.openTime || '09:00',
+            closeTime: item.closeTime || fb.closeTime || '17:00',
+            hours: item.hours || '',
             note: item.note || '',
             password: item.password || ''
           };
@@ -978,11 +1051,13 @@
 
       function renderProviderCard(item, categoryKey) {
         const meta = CATEGORY_META[categoryKey];
+        const isOpen = isProviderOpenNow(item);
+
         const availBadge = item.gasAvailable
           ? '<span class="gas-status gas-open"><span class="dot dot-green"></span>' + meta.availOn + '</span>'
           : '<span class="gas-status gas-closed"><span class="dot dot-red"></span>' + meta.availOff + '</span>';
 
-        const openBadge = item.shopOpen
+        const openBadge = isOpen
           ? '<span class="gas-status shop-open"><span class="dot dot-blue"></span>' + meta.openOn + '</span>'
           : '<span class="gas-status shop-closed"><span class="dot dot-gray"></span>' + meta.openOff + '</span>';
 
@@ -992,8 +1067,8 @@
               '<div class="icon-box">' + meta.icon + '</div>' +
               '<div class="card-info">' +
                 '<h4><span>' + escapeHtml(item.name) + '</span><span class="status-badges">' + availBadge + openBadge + '</span></h4>' +
-                '<p style="color:#e2efe9; font-weight:600;">&#128337; ' + escapeHtml(item.hours) + '</p>' +
-                '<p>' + escapeHtml(item.note) + '</p>' +
+                '<p style="color:#e2efe9; font-weight:600;">&#128337; ' + escapeHtml(formatHoursSummary(item)) + '</p>' +
+                (item.note ? '<p>' + escapeHtml(item.note) + '</p>' : '') +
               '</div>' +
             '</div>' +
           '</div>'
@@ -1031,6 +1106,11 @@
           b.classList.toggle('active', b.dataset.admintab === subName);
         });
         if (subName === 'stats') loadAnalyticsStats();
+      }
+
+      function syncProviderManualVisibility() {
+        const mode = document.getElementById('providerOpenModeSelect').value;
+        document.getElementById('providerManualOpenGroup').style.display = mode === 'manual' ? 'block' : 'none';
       }
 
       function syncProviderLoginLabelsAndOptions() {
@@ -1235,6 +1315,7 @@
         });
       });
 
+      document.getElementById('providerOpenModeSelect').addEventListener('change', syncProviderManualVisibility);
       document.getElementById('providerCategorySelect').addEventListener('change', syncProviderLoginLabelsAndOptions);
       document.getElementById('adminProviderCatSelect').addEventListener('change', renderAdminProvidersList);
       document.getElementById('btnRefreshStats').addEventListener('click', loadAnalyticsStats);
@@ -1290,9 +1371,13 @@
           document.getElementById('providerOpenSelect').options[0].textContent = meta.openOn;
           document.getElementById('providerOpenSelect').options[1].textContent = meta.openOff;
           document.getElementById('providerAvailSelect').value = item.gasAvailable ? 'available' : 'unavailable';
+          document.getElementById('providerOpenModeSelect').value = item.openMode || 'auto';
           document.getElementById('providerOpenSelect').value = item.shopOpen ? 'open' : 'closed';
-          document.getElementById('providerHoursInput').value = item.hours;
-          document.getElementById('providerNoteInput').value = item.note;
+          document.getElementById('providerOpenTime').value = item.openTime || '09:00';
+          document.getElementById('providerCloseTime').value = item.closeTime || '17:00';
+          document.getElementById('providerHoursInput').value = item.hours || '';
+          document.getElementById('providerNoteInput').value = item.note || '';
+          syncProviderManualVisibility();
         } else {
           alert('كلمة السر غير صحيحة');
         }
@@ -1312,17 +1397,22 @@
         if (!item) return;
 
         item.gasAvailable = document.getElementById('providerAvailSelect').value === 'available';
-        item.shopOpen = document.getElementById('providerOpenSelect').value === 'open';
-        item.hours = document.getElementById('providerHoursInput').value.trim() || 'غير محدد';
+        item.openMode = document.getElementById('providerOpenModeSelect').value === 'manual' ? 'manual' : 'auto';
+        item.openTime = document.getElementById('providerOpenTime').value || '09:00';
+        item.closeTime = document.getElementById('providerCloseTime').value || '17:00';
+        item.shopOpen = item.openMode === 'manual'
+          ? (document.getElementById('providerOpenSelect').value === 'open')
+          : isProviderOpenNow({ ...item, openMode: 'auto' });
+        item.hours = document.getElementById('providerHoursInput').value.trim();
         item.note = document.getElementById('providerNoteInput').value.trim();
         saveData();
 
         const availText = item.gasAvailable ? meta.availOn : meta.availOff;
-        const openText = item.shopOpen ? meta.openOn : meta.openOff;
-        const msg = availText + ' • ' + openText + ' - ' + item.hours;
+        const openText = isProviderOpenNow(item) ? meta.openOn : meta.openOff;
+        const msg = availText + ' • ' + openText + ' - ' + formatHoursSummary(item);
         showInAppAlert(item.name, msg);
         sendDeviceNotification(item.name, msg);
-        alert('تم تحديث الحالة ومزامنتها للجميع');
+        alert('تم تحديث الحالة والمواعيد ومزامنتها للجميع');
       });
 
       document.getElementById('btnChangeProviderPass').addEventListener('click', function () {
@@ -1340,23 +1430,31 @@
       document.getElementById('btnAddProvider').addEventListener('click', function () {
         const cat = document.getElementById('adminProviderCatSelect').value || 'gasAgents';
         const name = document.getElementById('new-pr-name').value.trim();
-        const hours = document.getElementById('new-pr-hours').value.trim() || 'يتم التحديث من صاحب الحساب';
+        const openTime = document.getElementById('new-pr-open-time').value || '09:00';
+        const closeTime = document.getElementById('new-pr-close-time').value || '17:00';
+        const hours = document.getElementById('new-pr-hours').value.trim();
         const note = document.getElementById('new-pr-note').value.trim();
         const pass = document.getElementById('new-pr-pass').value.trim();
 
         if (!name) return alert('يرجى إدخال الاسم');
         if (pass.length < 4) return alert('كلمة السر يجب أن تكون 4 خانات على الأقل');
 
-        if (!Array.isArray(appData[cat])) appData[cat] = [];
-        appData[cat].push({
+        const newItem = {
           id: Date.now(),
           name,
           gasAvailable: false,
           shopOpen: false,
+          openMode: 'auto',
+          openTime,
+          closeTime,
           hours,
           note,
           password: pass
-        });
+        };
+        newItem.shopOpen = isProviderOpenNow(newItem);
+
+        if (!Array.isArray(appData[cat])) appData[cat] = [];
+        appData[cat].push(newItem);
 
         document.getElementById('new-pr-name').value = '';
         document.getElementById('new-pr-hours').value = '';
@@ -1544,16 +1642,21 @@
       syncFromFirebase();
       startRealtimeStream();
 
+      // تحديث شارة مفتوح/مغلق تلقائياً كل دقيقة
+      setInterval(renderAll, 60000);
+
       document.addEventListener('visibilitychange', function () {
         if (!document.hidden) {
           recordDailyVisit();
           syncFromFirebase();
           startRealtimeStream();
+          renderAll();
         }
       });
       window.addEventListener('focus', function () {
         recordDailyVisit();
         syncFromFirebase();
+        renderAll();
       });
     })();
   </script>
