@@ -18,7 +18,7 @@
   <!-- OneSignal Web Push SDK -->
   <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 
-  <script>
+    <script>
     window.ONESIGNAL_APP_ID = "cec8ae34-60fa-4ff6-a353-f6e2d715d7cb";
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     window.PUSH_NOTIFICATIONS_PAUSED = false;
@@ -28,10 +28,15 @@
         if (!window.ONESIGNAL_APP_ID || window.ONESIGNAL_APP_ID === "YOUR_ONESIGNAL_APP_ID") {
           return;
         }
+
+        const basePath = window.location.pathname.replace(/\/[^\/]*$/, "/");
+
         await OneSignal.init({
           appId: window.ONESIGNAL_APP_ID,
           notifyButton: { enable: false },
-          allowLocalhostAsSecureOrigin: true
+          allowLocalhostAsSecureOrigin: true,
+          serviceWorkerParam: { scope: basePath },
+          serviceWorkerPath: basePath + "OneSignalSDKWorker.js"
         });
       } catch (err) {
         const msg = err && err.message ? err.message : String(err);
@@ -44,6 +49,7 @@
       }
     });
   </script>
+
 
   <script>
     const DB_BASE = "https://adeen-92ed5-default-rtdb.asia-southeast1.firebasedatabase.app";
