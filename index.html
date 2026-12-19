@@ -57,23 +57,39 @@
     const USERS_BASE_URL = DB_BASE + "/users";
     const USERS_LIST_URL = DB_BASE + "/users.json";
 
-    // ضع رابط Cloudflare Worker الخاص بإرسال OneSignal Push هنا
-    const PUSH_WORKER_URL = "https://YOUR-WORKER.workers.dev";
+    // مؤقت للتجربة فقط - احذفه قبل أي نشر عام
+    const ONESIGNAL_REST_API_KEY_TEMP = "cec8ae34-60fa-4ff6-a353-f6e2d715d7cb";
     const PUSH_COOLDOWN_MS = 5 * 60 * 1000; // 5 دقائق
     let lastPushSentAt = 0;
 
     function broadcastPush(title, body, options = {}) {
       const force = Boolean(options.force);
       const now = Date.now();
-      if (!PUSH_WORKER_URL || PUSH_WORKER_URL.includes("YOUR-WORKER")) return;
+      const appId = window.ONESIGNAL_APP_ID;
+
+      if (!appId || !ONESIGNAL_REST_API_KEY_TEMP) return;
       if (!force && now - lastPushSentAt < PUSH_COOLDOWN_MS) return;
       lastPushSentAt = now;
 
-      fetch(PUSH_WORKER_URL, {
+      fetch("https://api.onesignal.com/notifications", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, body })
-      }).catch(err => console.warn("Push broadcast error:", err));
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Key ${ONESIGNAL_REST_API_KEY_TEMP}`
+        },
+        body: JSON.stringify({
+          app_id: appId,
+          target_channel: "push",
+          included_segments: ["Total Subscriptions"],
+          headings: { ar: title || "مخيم العائدين", en: title || "Camp Al-Aideen" },
+          contents: { ar: body || "تحديث جديد", en: body || "New update" }
+        })
+      })
+        .then(async (res) => {
+          const txt = await res.text();
+          if (!res.ok) console.warn("OneSignal direct push failed:", res.status, txt);
+        })
+        .catch((err) => console.warn("OneSignal direct push error:", err));
     }
 
     async function saveSharedState(payload) {
