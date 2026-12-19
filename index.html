@@ -180,10 +180,15 @@
     select option { background: #0c261f; color: #fff; }
     .btn { width: 100%; background: var(--gold); color: #0c261f; border: none; border-radius: 12px; padding: 12px; font-size: 15px; font-weight: 800; cursor: pointer; margin-top: 4px; }
     .btn-outline { background: transparent; border: 1px solid var(--gold); color: var(--gold-light); }
+    .btn-success { background: rgba(39, 174, 96, 0.22); border: 1px solid #2ecc71; color: #6ee7b7; }
     .btn-danger { background: rgba(192, 57, 43, 0.2); border: 1px solid #e74c3c; color: #ff8a80; }
     .btn-small { width: auto; padding: 7px 14px; font-size: 12.5px; }
-    .btn-row { display: flex; gap: 8px; margin-top: 8px; }
+    .btn-row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
     .complaint-item { background: rgba(255,255,255,0.04); border: 1px solid var(--card-border); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
+    .complaint-item.pending-mod { border-color: rgba(250, 204, 21, 0.55); background: rgba(250, 204, 21, 0.06); }
+    .mod-pill { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+    .mod-pending { background: rgba(250, 204, 21, 0.18); border: 1px solid #facc15; color: #fde047; }
+    .mod-approved { background: rgba(46, 204, 113, 0.18); border: 1px solid #2ecc71; color: #6ee7b7; }
     .complaint-reply { margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(212,185,130,0.3); color: var(--gold-light); font-size: 13px; }
     .status-box { background: rgba(212,185,130,0.12); border: 1px solid var(--gold); color: var(--gold-light); padding: 10px 12px; border-radius: 12px; font-size: 13px; margin-bottom: 12px; }
     .admin-tabs { display: flex; gap: 6px; margin-bottom: 14px; overflow-x: auto; padding-bottom: 4px; }
@@ -208,7 +213,7 @@
     <div class="top-bar">
       <div class="greeting">
         <small>السلام عليكم &#128075;</small>
-        <h2 id="userNameDisplay"> أهلاً بك يا جار-جارتي</h2>
+        <h2 id="userNameDisplay">أهلاً بك يا جار</h2>
       </div>
       <div class="notif-btn" data-tab="announcements">
         &#128276;
@@ -221,11 +226,11 @@
       <div class="hero-card">
         <div class="hero-tag">&#128205; حي</div>
         <div class="hero-title">مخيم العائدين</div>
-        <div class="hero-sub">حماة &bull; بوابة الخدمات والتواصل الاجتماعي</div>
+        <div class="hero-sub">حماة &bull; بوابة الخدمات والتواصل الأهلي</div>
       </div>
 
       <div class="section-header">
-        <div class="section-title">معتمدو الغاز في الحي </div>
+        <div class="section-title">معتمدو الغاز في الحي (3 معتمدين)</div>
         <div class="see-all" data-tab="services">التفاصيل &larr;</div>
       </div>
       <div id="home-gas-agents"></div>
@@ -411,7 +416,7 @@
         </div>
 
         <div id="admintab-cmp" class="admin-subpage">
-          <h4 style="color:var(--gold-light); font-size:14px; margin-bottom:8px;">الرد على شكاوى السكان</h4>
+          <h4 style="color:var(--gold-light); font-size:14px; margin-bottom:8px;">مراجعة الشكاوى وقبولها للنشر</h4>
           <div id="admin-complaints-list"></div>
         </div>
 
@@ -466,7 +471,7 @@
           { id: 102, title: 'حملة نظافة في شوارع الحي', body: 'ندعو الأهالي للتعاون في إخراج القمامة صباحاً.', date: 'أمس', read: false }
         ],
         complaints: [
-          { id: 1, name: 'أبو خالد', text: 'إنارة الشارع الفرعي قرب المسجد بحاجة لصيانة.', reply: 'تم رفع الطلب للجنة الخدمات.' }
+          { id: 1, name: 'أبو خالد', text: 'إنارة الشارع الفرعي قرب المسجد بحاجة لصيانة.', reply: 'تم رفع الطلب للجنة الخدمات.', approved: true }
         ],
         updatedAt: 0
       };
@@ -524,6 +529,14 @@
           ? base.gasAgents
           : defaultData.gasAgents;
         const agents = rawAgents.map((a, idx) => normalizeAgent(a, defaultData.gasAgents[idx] || defaultData.gasAgents[0]));
+        const rawComplaints = Array.isArray(base.complaints) ? base.complaints : defaultData.complaints;
+        const complaints = rawComplaints.map(c => ({
+          id: c.id || Date.now(),
+          name: c.name || 'ساكن في الحي',
+          text: c.text || '',
+          reply: c.reply || '',
+          approved: typeof c.approved === 'boolean' ? c.approved : true
+        }));
 
         return {
           adminPassword: base.adminPassword || '1234',
@@ -533,7 +546,7 @@
           elec: base.elec || defaultData.elec,
           water: base.water || defaultData.water,
           announcements: Array.isArray(base.announcements) ? base.announcements : defaultData.announcements,
-          complaints: Array.isArray(base.complaints) ? base.complaints : defaultData.complaints,
+          complaints: complaints,
           updatedAt: Number(base.updatedAt || 0),
           updatedBy: base.updatedBy || ''
         };
@@ -868,24 +881,44 @@
             ).join('')
           : '<p style="color:var(--text-muted);font-size:13px;">لا توجد أخبار للتعديل.</p>';
 
-        document.getElementById('complaints-list').innerHTML = appData.complaints.map(c =>
-          '<div class="complaint-item">' +
-            '<strong style="color:var(--gold);font-size:13px;">' + escapeHtml(c.name) + ':</strong>' +
-            '<p style="font-size:14px;margin-top:4px;">' + escapeHtml(c.text) + '</p>' +
-            (c.reply ? '<div class="complaint-reply">رد اللجنة: ' + escapeHtml(c.reply) + '</div>' : '<div style="font-size:12px;color:var(--text-muted);margin-top:6px;">بانتظار الرد</div>') +
-          '</div>'
-        ).join('');
+        const approvedComplaints = appData.complaints.filter(c => c.approved === true);
+        document.getElementById('complaints-list').innerHTML = approvedComplaints.length
+          ? approvedComplaints.map(c =>
+              '<div class="complaint-item">' +
+                '<strong style="color:var(--gold);font-size:13px;">' + escapeHtml(c.name) + ':</strong>' +
+                '<p style="font-size:14px;margin-top:4px;">' + escapeHtml(c.text) + '</p>' +
+                (c.reply ? '<div class="complaint-reply">رد اللجنة: ' + escapeHtml(c.reply) + '</div>' : '<div style="font-size:12px;color:var(--text-muted);margin-top:6px;">بانتظار الرد</div>') +
+              '</div>'
+            ).join('')
+          : '<p style="color:var(--text-muted);font-size:13px;">لا توجد رسائل منشورة حالياً.</p>';
 
-        document.getElementById('admin-complaints-list').innerHTML = appData.complaints.map(c =>
-          '<div class="complaint-item">' +
-            '<div style="font-size:13px;"><b>' + escapeHtml(c.name) + ':</b> ' + escapeHtml(c.text) + '</div>' +
-            '<input type="text" id="reply-' + c.id + '" value="' + escapeHtml(c.reply || '') + '" placeholder="اكتب رد الإدارة..." style="margin-top:8px;" />' +
-            '<div class="btn-row">' +
-              '<button class="btn btn-small" data-reply-id="' + c.id + '">حفظ الرد</button>' +
-              '<button class="btn btn-danger btn-small" data-del-cmp="' + c.id + '">حذف</button>' +
-            '</div>' +
-          '</div>'
-        ).join('');
+        document.getElementById('admin-complaints-list').innerHTML = appData.complaints.length
+          ? appData.complaints.map(c => {
+              const isApproved = c.approved === true;
+              const statusPill = isApproved
+                ? '<span class="mod-pill mod-approved">منشورة للعامة</span>'
+                : '<span class="mod-pill mod-pending">بانتظار القبول</span>';
+              const toggleBtn = isApproved
+                ? '<button class="btn btn-outline btn-small" data-toggle-approve="' + c.id + '">إخفاء عن العامة</button>'
+                : '<button class="btn btn-success btn-small" data-toggle-approve="' + c.id + '">قبول ونشر</button>';
+
+              return (
+                '<div class="complaint-item ' + (isApproved ? '' : 'pending-mod') + '">' +
+                  '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">' +
+                    '<b style="font-size:13px;color:var(--gold-light);">' + escapeHtml(c.name) + '</b>' +
+                    statusPill +
+                  '</div>' +
+                  '<div style="font-size:13.5px;">' + escapeHtml(c.text) + '</div>' +
+                  '<input type="text" id="reply-' + c.id + '" value="' + escapeHtml(c.reply || '') + '" placeholder="اكتب رد الإدارة..." style="margin-top:8px;" />' +
+                  '<div class="btn-row">' +
+                    toggleBtn +
+                    '<button class="btn btn-small" data-reply-id="' + c.id + '">حفظ الرد</button>' +
+                    '<button class="btn btn-danger btn-small" data-del-cmp="' + c.id + '">حذف</button>' +
+                  '</div>' +
+                '</div>'
+              );
+            }).join('')
+          : '<p style="color:var(--text-muted);font-size:13px;">لا توجد رسائل واردة حالياً.</p>';
 
         updateNotifPermissionLabel();
       }
@@ -1094,13 +1127,25 @@
         const name = document.getElementById('compName').value.trim() || (appData.user && appData.user.name) || 'ساكن في الحي';
         const text = document.getElementById('compText').value.trim();
         if (!text) return alert('اكتب نص الرسالة أولاً');
-        appData.complaints.unshift({ id: Date.now(), name, text, reply: '' });
+        appData.complaints.unshift({ id: Date.now(), name, text, reply: '', approved: false });
         document.getElementById('compText').value = '';
         saveData();
-        alert('تم إرسال الرسالة');
+        alert('تم إرسال رسالتك بنجاح، وستظهر للجميع بعد مراجعتها وقبولها من الإدارة');
       });
 
       document.getElementById('admin-complaints-list').addEventListener('click', function (e) {
+        const approveBtn = e.target.closest('[data-toggle-approve]');
+        if (approveBtn) {
+          const id = Number(approveBtn.dataset.toggleApprove);
+          const item = appData.complaints.find(c => c.id === id);
+          if (item) {
+            item.approved = !item.approved;
+            saveData();
+            alert(item.approved ? 'تم قبول الرسالة ونشرها للجميع' : 'تم إخفاء الرسالة عن العامة');
+          }
+          return;
+        }
+
         const replyBtn = e.target.closest('[data-reply-id]');
         if (replyBtn) {
           const id = Number(replyBtn.dataset.replyId);
@@ -1109,9 +1154,11 @@
           if (item && input) {
             item.reply = input.value.trim();
             saveData();
-            showInAppAlert('رد لجنة الحي', item.reply || 'تم تحديث الرد على شكواك');
-            sendDeviceNotification('رد لجنة الحي', item.reply || 'تم تحديث الرد على شكواك');
-            alert('تم حفظ الرد');
+            if (item.approved) {
+              showInAppAlert('رد لجنة الحي', item.reply || 'تم تحديث الرد على شكواك');
+              sendDeviceNotification('رد لجنة الحي', item.reply || 'تم تحديث الرد على شكواك');
+            }
+            alert(item.approved ? 'تم حفظ الرد ونشره' : 'تم حفظ الرد (ملاحظة: اضغط "قبول ونشر" لتظهر الرسالة والرد للناس)');
           }
           return;
         }
