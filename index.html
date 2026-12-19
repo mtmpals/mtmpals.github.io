@@ -457,6 +457,24 @@
                 <option value="clinics">عيادات الأطباء</option>
               </select>
             </div>
+
+            <div class="complaint-item" style="border-color:rgba(212,185,130,0.45);">
+              <h4 id="addProviderTitle" style="color:var(--gold-light); font-size:13.5px; margin-bottom:8px;">إضافة حساب جديد</h4>
+              <div class="form-group" style="margin-bottom:8px;">
+                <input type="text" id="new-pr-name" placeholder="الاسم (مثال: صيدلية النور أو عيادة القلب)" />
+              </div>
+              <div class="form-group" style="margin-bottom:8px;">
+                <input type="text" id="new-pr-hours" placeholder="أوقات الدوام (اختياري)" />
+              </div>
+              <div class="form-group" style="margin-bottom:8px;">
+                <input type="text" id="new-pr-note" placeholder="العنوان أو التخصص أو ملاحظة (اختياري)" />
+              </div>
+              <div class="form-group" style="margin-bottom:8px;">
+                <input type="password" id="new-pr-pass" placeholder="كلمة سر الحساب (4 خانات على الأقل)" />
+              </div>
+              <button class="btn btn-success" id="btnAddProvider">إضافة الحساب</button>
+            </div>
+
             <div id="admin-providers-list"></div>
           </div>
 
@@ -529,6 +547,7 @@
       const CATEGORY_META = {
         gasAgents: {
           label: 'معتمدو الغاز',
+          singular: 'معتمد غاز',
           icon: '&#128293;',
           availLabel: 'توفر الغاز',
           availOn: 'متوفر غاز',
@@ -539,6 +558,7 @@
         },
         pharmacies: {
           label: 'الصيدليات',
+          singular: 'صيدلية',
           icon: '&#128138;',
           availLabel: 'توفر الأدوية',
           availOn: 'متوفرة أدوية',
@@ -549,6 +569,7 @@
         },
         clinics: {
           label: 'عيادات الأطباء',
+          singular: 'عيادة طبيب',
           icon: '&#129658;',
           availLabel: 'استقبال المرضى',
           availOn: 'يستقبل مرضى',
@@ -711,16 +732,16 @@
       }
 
       function normalizeProviderList(rawList, fallbackList) {
-        const list = Array.isArray(rawList) && rawList.length ? rawList : fallbackList;
-        return list.map((item, idx) => {
-          const fb = fallbackList[idx] || fallbackList[0];
+        if (!Array.isArray(rawList)) return fallbackList.map(x => ({ ...x }));
+        return rawList.map((item, idx) => {
+          const fb = fallbackList[idx] || fallbackList[0] || { gasAvailable: false, shopOpen: false, hours: '', note: '', password: '' };
           const legacyAvailable = typeof item.available === 'boolean' ? item.available : fb.gasAvailable;
           return {
-            id: item.id || fb.id || (idx + 1),
-            name: item.name || fb.name,
+            id: item.id || (Date.now() + idx),
+            name: item.name || fb.name || ('حساب #' + (idx + 1)),
             gasAvailable: typeof item.gasAvailable === 'boolean' ? item.gasAvailable : legacyAvailable,
             shopOpen: typeof item.shopOpen === 'boolean' ? item.shopOpen : legacyAvailable,
-            hours: item.hours || fb.hours,
+            hours: item.hours || fb.hours || 'غير محدد',
             note: item.note || '',
             password: item.password || ''
           };
@@ -1029,9 +1050,9 @@
         const itemSel = document.getElementById('providerItemSelect');
         const prevVal = itemSel.value;
         const list = appData[cat] || [];
-        itemSel.innerHTML = list.map(a =>
-          '<option value="' + a.id + '">' + escapeHtml(a.name) + '</option>'
-        ).join('');
+        itemSel.innerHTML = list.length
+          ? list.map(a => '<option value="' + a.id + '">' + escapeHtml(a.name) + '</option>').join('')
+          : '<option value="">لا توجد حسابات</option>';
         if (prevVal && list.some(x => String(x.id) === String(prevVal))) {
           itemSel.value = prevVal;
         }
@@ -1042,19 +1063,27 @@
         const meta = CATEGORY_META[cat];
         const list = appData[cat] || [];
 
-        document.getElementById('admin-providers-list').innerHTML = list.map(a =>
-          '<div class="complaint-item">' +
-            '<div class="form-group" style="margin-bottom:8px;">' +
-              '<label>اسم الحساب (' + meta.label + ' #' + a.id + ')</label>' +
-              '<input type="text" id="adm-pr-name-' + cat + '-' + a.id + '" value="' + escapeHtml(a.name) + '" />' +
-            '</div>' +
-            '<div class="form-group" style="margin-bottom:8px;">' +
-              '<label>كلمة السر</label>' +
-              '<input type="password" id="adm-pr-pass-' + cat + '-' + a.id + '" value="' + escapeHtml(a.password) + '" placeholder="تعيين أو تغيير كلمة السر" />' +
-            '</div>' +
-            '<button class="btn btn-small" data-save-provider-admin="' + cat + ':' + a.id + '">حفظ بيانات الحساب</button>' +
-          '</div>'
-        ).join('');
+        const addTitle = document.getElementById('addProviderTitle');
+        if (addTitle) addTitle.textContent = 'إضافة ' + meta.singular + ' جديد';
+
+        document.getElementById('admin-providers-list').innerHTML = list.length
+          ? list.map((a, idx) =>
+              '<div class="complaint-item">' +
+                '<div class="form-group" style="margin-bottom:8px;">' +
+                  '<label>الاسم (' + meta.singular + ' #' + (idx + 1) + ')</label>' +
+                  '<input type="text" id="adm-pr-name-' + cat + '-' + a.id + '" value="' + escapeHtml(a.name) + '" />' +
+                '</div>' +
+                '<div class="form-group" style="margin-bottom:8px;">' +
+                  '<label>كلمة السر</label>' +
+                  '<input type="password" id="adm-pr-pass-' + cat + '-' + a.id + '" value="' + escapeHtml(a.password) + '" placeholder="تعيين أو تغيير كلمة السر" />' +
+                '</div>' +
+                '<div class="btn-row">' +
+                  '<button class="btn btn-small" data-save-provider-admin="' + cat + ':' + a.id + '">حفظ التعديل</button>' +
+                  '<button class="btn btn-danger btn-small" data-del-provider-admin="' + cat + ':' + a.id + '">حذف</button>' +
+                '</div>' +
+              '</div>'
+            ).join('')
+          : '<p style="color:var(--text-muted);font-size:13px;">لا توجد حسابات في هذا القسم حالياً.</p>';
       }
 
       function renderAll() {
@@ -1076,15 +1105,21 @@
           }
         }
 
-        const gasHtml = appData.gasAgents.map(a => renderProviderCard(a, 'gasAgents')).join('');
+        const gasHtml = appData.gasAgents.length
+          ? appData.gasAgents.map(a => renderProviderCard(a, 'gasAgents')).join('')
+          : '<p style="color:var(--text-muted);font-size:13px;">لا يوجد معتمدو غاز مسجلون حالياً.</p>';
         document.getElementById('home-gas-agents').innerHTML = gasHtml;
         document.getElementById('services-gas-agents').innerHTML = gasHtml;
 
-        const pharmHtml = appData.pharmacies.map(a => renderProviderCard(a, 'pharmacies')).join('');
+        const pharmHtml = appData.pharmacies.length
+          ? appData.pharmacies.map(a => renderProviderCard(a, 'pharmacies')).join('')
+          : '<p style="color:var(--text-muted);font-size:13px;">لا توجد صيدليات مسجلة حالياً.</p>';
         document.getElementById('home-pharmacies').innerHTML = pharmHtml;
         document.getElementById('services-pharmacies').innerHTML = pharmHtml;
 
-        const clinicHtml = appData.clinics.map(a => renderProviderCard(a, 'clinics')).join('');
+        const clinicHtml = appData.clinics.length
+          ? appData.clinics.map(a => renderProviderCard(a, 'clinics')).join('')
+          : '<p style="color:var(--text-muted);font-size:13px;">لا توجد عيادات مسجلة حالياً.</p>';
         document.getElementById('home-clinics').innerHTML = clinicHtml;
         document.getElementById('services-clinics').innerHTML = clinicHtml;
 
@@ -1240,7 +1275,7 @@
         const pass = document.getElementById('providerPassInput').value.trim();
         const list = appData[cat] || [];
         const item = list.find(a => a.id === id);
-        if (!item) return;
+        if (!item) return alert('اختر حساباً صالحاً');
         if (!item.password) return alert('لم يتم تعيين كلمة سر لهذا الحساب بعد من الإدارة');
         if (pass === item.password) {
           loggedProvider = { category: cat, id: id };
@@ -1302,20 +1337,67 @@
         alert('تم تغيير كلمة السر بنجاح');
       });
 
-      document.getElementById('admin-providers-list').addEventListener('click', function (e) {
-        const btn = e.target.closest('[data-save-provider-admin]');
-        if (!btn) return;
-        const [cat, rawId] = btn.dataset.saveProviderAdmin.split(':');
-        const id = Number(rawId);
-        const item = (appData[cat] || []).find(a => a.id === id);
-        if (!item) return;
-        const newName = document.getElementById('adm-pr-name-' + cat + '-' + id).value.trim();
-        const newPass = document.getElementById('adm-pr-pass-' + cat + '-' + id).value.trim();
-        if (!newName || newPass.length < 4) return alert('تأكد من الاسم وكلمة السر (4 خانات على الأقل)');
-        item.name = newName;
-        item.password = newPass;
+      document.getElementById('btnAddProvider').addEventListener('click', function () {
+        const cat = document.getElementById('adminProviderCatSelect').value || 'gasAgents';
+        const name = document.getElementById('new-pr-name').value.trim();
+        const hours = document.getElementById('new-pr-hours').value.trim() || 'يتم التحديث من صاحب الحساب';
+        const note = document.getElementById('new-pr-note').value.trim();
+        const pass = document.getElementById('new-pr-pass').value.trim();
+
+        if (!name) return alert('يرجى إدخال الاسم');
+        if (pass.length < 4) return alert('كلمة السر يجب أن تكون 4 خانات على الأقل');
+
+        if (!Array.isArray(appData[cat])) appData[cat] = [];
+        appData[cat].push({
+          id: Date.now(),
+          name,
+          gasAvailable: false,
+          shopOpen: false,
+          hours,
+          note,
+          password: pass
+        });
+
+        document.getElementById('new-pr-name').value = '';
+        document.getElementById('new-pr-hours').value = '';
+        document.getElementById('new-pr-note').value = '';
+        document.getElementById('new-pr-pass').value = '';
+
         saveData();
-        alert('تم تحديث بيانات الحساب ومزامنتها');
+        alert('تمت إضافة الحساب ومزامنته للجميع');
+      });
+
+      document.getElementById('admin-providers-list').addEventListener('click', function (e) {
+        const saveBtn = e.target.closest('[data-save-provider-admin]');
+        if (saveBtn) {
+          const [cat, rawId] = saveBtn.dataset.saveProviderAdmin.split(':');
+          const id = Number(rawId);
+          const item = (appData[cat] || []).find(a => a.id === id);
+          if (!item) return;
+          const newName = document.getElementById('adm-pr-name-' + cat + '-' + id).value.trim();
+          const newPass = document.getElementById('adm-pr-pass-' + cat + '-' + id).value.trim();
+          if (!newName || newPass.length < 4) return alert('تأكد من الاسم وكلمة السر (4 خانات على الأقل)');
+          item.name = newName;
+          item.password = newPass;
+          saveData();
+          alert('تم تحديث بيانات الحساب ومزامنتها');
+          return;
+        }
+
+        const delBtn = e.target.closest('[data-del-provider-admin]');
+        if (delBtn) {
+          const [cat, rawId] = delBtn.dataset.delProviderAdmin.split(':');
+          const id = Number(rawId);
+          if (!confirm('هل أنت متأكد من حذف هذا الحساب؟')) return;
+          appData[cat] = (appData[cat] || []).filter(a => a.id !== id);
+          if (loggedProvider && loggedProvider.category === cat && loggedProvider.id === id) {
+            loggedProvider = null;
+            document.getElementById('provider-panel').style.display = 'none';
+            document.getElementById('provider-login-box').style.display = 'block';
+          }
+          saveData();
+          alert('تم حذف الحساب ومزامنته');
+        }
       });
 
       document.getElementById('btnUnlockAdmin').addEventListener('click', function () {
