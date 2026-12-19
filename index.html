@@ -18,7 +18,7 @@
   <!-- OneSignal Web Push SDK -->
   <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 
-    <script>
+  <script>
     window.ONESIGNAL_APP_ID = "cec8ae34-60fa-4ff6-a353-f6e2d715d7cb";
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     window.PUSH_NOTIFICATIONS_PAUSED = false;
@@ -50,13 +50,31 @@
     });
   </script>
 
-
   <script>
     const DB_BASE = "https://adeen-92ed5-default-rtdb.asia-southeast1.firebasedatabase.app";
     const DB_URL = DB_BASE + "/camp_state.json";
     const ANALYTICS_DAILY_URL = DB_BASE + "/analytics/daily.json";
     const USERS_BASE_URL = DB_BASE + "/users";
     const USERS_LIST_URL = DB_BASE + "/users.json";
+
+    // ضع رابط Cloudflare Worker الخاص بإرسال OneSignal Push هنا
+    const PUSH_WORKER_URL = "https://YOUR-WORKER.workers.dev";
+    const PUSH_COOLDOWN_MS = 5 * 60 * 1000; // 5 دقائق
+    let lastPushSentAt = 0;
+
+    function broadcastPush(title, body, options = {}) {
+      const force = Boolean(options.force);
+      const now = Date.now();
+      if (!PUSH_WORKER_URL || PUSH_WORKER_URL.includes("YOUR-WORKER")) return;
+      if (!force && now - lastPushSentAt < PUSH_COOLDOWN_MS) return;
+      lastPushSentAt = now;
+
+      fetch(PUSH_WORKER_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, body })
+      }).catch(err => console.warn("Push broadcast error:", err));
+    }
 
     async function saveSharedState(payload) {
       try { localStorage.setItem("camp_state", JSON.stringify(payload)); } catch (e) {}
@@ -1549,6 +1567,7 @@
         const msg = (item.gasAvailable ? meta.availOn : meta.availOff) + ' • ' + (isProviderOpenNow(item, cat) ? meta.openOn : meta.openOff);
         showInAppAlert(item.name, msg);
         sendDeviceNotification(item.name, msg);
+        broadcastPush('تحديث: ' + item.name, msg);
         alert('تم تحديث الحالة والجدول ومزامنتها للجميع');
       });
 
@@ -1656,6 +1675,7 @@
         appData.water = document.getElementById('edit-water').value;
         saveData();
         showInAppAlert('تحديث الخدمات', 'تم حفظ مواعيد الخدمات ومزامنتها للجميع');
+        broadcastPush('تحديث الخدمات اليومية', 'تم تحديث مواعيد المازوت أو الكهرباء أو المياه');
         alert('تم تحديث مواعيد الخدمات');
       });
 
@@ -1669,7 +1689,9 @@
         appData.announcements.unshift(newItem);
         document.getElementById('new-ann-title').value = ''; document.getElementById('new-ann-body').value = '';
         saveData();
-        showInAppAlert(title, body); sendDeviceNotification(title, body);
+        showInAppAlert(title, body);
+        sendDeviceNotification(title, body);
+        broadcastPush(title, body, { force: true });
         alert('تم نشر الخبر ومزامنته للجميع');
       });
 
