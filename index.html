@@ -58,6 +58,7 @@
   <script>
     const DB_BASE = "https://adeen-92ed5-default-rtdb.asia-southeast1.firebasedatabase.app";
     const DB_URL = DB_BASE + "/camp_state.json";
+    const ANALYTICS_DAILY_URL = DB_BASE + "/analytics/daily.json";
 
     async function saveSharedState(payload) {
       try { localStorage.setItem("camp_state", JSON.stringify(payload)); } catch (e) {}
@@ -169,6 +170,11 @@
     .toggle-box { background: rgba(0,0,0,0.28); border: 1px solid var(--card-border); border-radius: 12px; padding: 10px; }
     .toggle-box label { display: block; font-size: 12.5px; color: var(--gold-light); margin-bottom: 6px; font-weight: 700; }
 
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .stat-card { background: rgba(0,0,0,0.28); border: 1px solid var(--card-border); border-radius: 14px; padding: 12px; text-align: center; }
+    .stat-card small { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
+    .stat-card strong { font-size: 22px; font-weight: 800; color: var(--gold-light); }
+
     .emergency-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 20px; padding: 12px; }
     .em-box { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 14px; padding: 12px 6px; text-align: center; text-decoration: none; color: #fff; }
     .em-box .em-num { display: block; font-size: 18px; font-weight: 800; color: var(--gold-light); }
@@ -191,11 +197,13 @@
     .mod-approved { background: rgba(46, 204, 113, 0.18); border: 1px solid #2ecc71; color: #6ee7b7; }
     .complaint-reply { margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(212,185,130,0.3); color: var(--gold-light); font-size: 13px; }
     .status-box { background: rgba(212,185,130,0.12); border: 1px solid var(--gold); color: var(--gold-light); padding: 10px 12px; border-radius: 12px; font-size: 13px; margin-bottom: 12px; }
-    .admin-tabs { display: flex; gap: 6px; margin-bottom: 14px; overflow-x: auto; padding-bottom: 4px; }
-    .admin-tab-btn { flex: 1; white-space: nowrap; background: rgba(0,0,0,0.25); border: 1px solid var(--card-border); color: var(--text-muted); padding: 8px 10px; border-radius: 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
-    .admin-tab-btn.active { background: var(--gold); color: #0c261f; border-color: var(--gold); }
-    .admin-subpage { display: none; }
-    .admin-subpage.active { display: block; }
+
+    .account-tabs, .admin-tabs { display: flex; gap: 6px; margin-bottom: 14px; overflow-x: auto; padding-bottom: 4px; }
+    .account-tab-btn, .admin-tab-btn { flex: 1; white-space: nowrap; background: rgba(0,0,0,0.25); border: 1px solid var(--card-border); color: var(--text-muted); padding: 9px 10px; border-radius: 11px; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+    .account-tab-btn.active, .admin-tab-btn.active { background: var(--gold); color: #0c261f; border-color: var(--gold); }
+    .account-subpage, .admin-subpage { display: none; }
+    .account-subpage.active, .admin-subpage.active { display: block; }
+
     .bottom-nav { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); width: calc(100% - 24px); max-width: 456px; background: var(--nav-bg); border: 1px solid var(--card-border); border-radius: 22px; display: flex; justify-content: space-around; padding: 7px 4px; z-index: 100; }
     .nav-item { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 8px; border-radius: 14px; color: var(--text-muted); font-size: 11px; font-weight: 600; cursor: pointer; border: none; background: transparent; }
     .nav-item.active { background: rgba(212, 185, 130, 0.18); color: var(--gold-light); }
@@ -213,7 +221,7 @@
     <div class="top-bar">
       <div class="greeting">
         <small>السلام عليكم &#128075;</small>
-        <h2 id="userNameDisplay">أهلاً بك يا جاري - جاري  </h2>
+        <h2 id="userNameDisplay">أهلاً بك يا جار</h2>
       </div>
       <div class="notif-btn" data-tab="announcements">
         &#128276;
@@ -230,10 +238,22 @@
       </div>
 
       <div class="section-header">
-        <div class="section-title">معتمدو الغاز في الحي </div>
+        <div class="section-title">معتمدو الغاز في الحي</div>
         <div class="see-all" data-tab="services">التفاصيل &larr;</div>
       </div>
       <div id="home-gas-agents"></div>
+
+      <div class="section-header">
+        <div class="section-title">الصيدليات</div>
+        <div class="see-all" data-tab="services">الكل &larr;</div>
+      </div>
+      <div id="home-pharmacies"></div>
+
+      <div class="section-header">
+        <div class="section-title">عيادات الأطباء</div>
+        <div class="see-all" data-tab="services">الكل &larr;</div>
+      </div>
+      <div id="home-clinics"></div>
 
       <div class="section-header">
         <div class="section-title">توزيع المازوت</div>
@@ -264,6 +284,12 @@
       <div class="section-header"><div class="section-title">حالة معتمدي الغاز الآن</div></div>
       <div id="services-gas-agents"></div>
 
+      <div class="section-header"><div class="section-title">الصيدليات الآن</div></div>
+      <div id="services-pharmacies"></div>
+
+      <div class="section-header"><div class="section-title">عيادات الأطباء الآن</div></div>
+      <div id="services-clinics"></div>
+
       <div class="section-header"><div class="section-title">الخدمات اليومية</div></div>
       <div class="card"><div class="card-right"><div class="icon-box">&#9981;</div><div class="card-info"><h4>المازوت</h4><p id="srv-fuel"></p></div></div></div>
       <div class="card"><div class="card-right"><div class="icon-box">&#9889;</div><div class="card-info"><h4>الكهرباء</h4><p id="srv-elec"></p></div></div></div>
@@ -291,141 +317,186 @@
       <div id="complaints-list"></div>
     </div>
 
-    <!-- ================= حسابي + المعتمدين + الإدارة ================= -->
+    <!-- ================= حسابي (منظم للوصول السريع) ================= -->
     <div id="page-account" class="page">
-      <div class="section-header" style="margin-top:0;"><div class="section-title">حسابي (سكان الحي)</div></div>
-      <div class="hero-card">
-        <div id="accountSummary" class="status-box" style="display:none;"></div>
-        <div class="form-group">
-          <label>الاسم الكامل</label>
-          <input type="text" id="regName" placeholder="مثال: محمد طه محمد" />
-        </div>
-        <div class="form-group">
-          <label>رقم الموبايل</label>
-          <input type="tel" id="regPhone" placeholder="09xxxxxxxx" />
-        </div>
-        <div class="form-group">
-          <label>القطاع / الشارع داخل المخيم</label>
-          <input type="text" id="regSector" placeholder="مثال: الشارع الثاني - قرب المسجد" />
-        </div>
-        <button class="btn" id="btnRegister">حفظ / تسجيل الحساب</button>
+      <div class="section-header" style="margin-top:0;"><div class="section-title">حسابي والوصول السريع</div></div>
 
-        <hr style="border-color:var(--card-border); margin:14px 0;" />
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-          <span id="notifPermissionStatus" style="font-size:12.5px; color:var(--text-muted);">إشعارات الجهاز</span>
-          <button class="btn btn-outline btn-small" id="btnEnableNotif" style="margin:0;">تفعيل إشعارات الجهاز</button>
-        </div>
+      <div class="account-tabs">
+        <button class="account-tab-btn active" data-acctab="resident">حسابي (سكان)</button>
+        <button class="account-tab-btn" data-acctab="providers">حسابات الخدمات</button>
+        <button class="account-tab-btn" data-acctab="admin">الإدارة</button>
       </div>
 
-      <div class="section-header"><div class="section-title">بوابة معتمدي الغاز</div></div>
-      <div id="agent-login-box" class="hero-card">
-        <div class="form-group">
-          <label>اختر المعتمد</label>
-          <select id="agentSelect"></select>
-        </div>
-        <div class="form-group">
-          <label>كلمة سر المعتمد</label>
-          <input type="password" id="agentPassInput" placeholder="أدخل كلمة سر المعتمد" />
-        </div>
-        <button class="btn btn-outline" id="btnAgentLogin">دخول حساب المعتمد</button>
-      </div>
-
-      <div id="agent-panel" class="hero-card" style="display:none;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-          <span id="agentPanelTitle" style="color:var(--gold-light); font-weight:800; font-size:15px;"></span>
-          <button class="btn btn-outline btn-small" id="btnAgentLogout" style="margin:0;">خروج</button>
-        </div>
-
-        <div class="toggle-grid">
-          <div class="toggle-box">
-            <label for="agentGasSelect">توفر الغاز</label>
-            <select id="agentGasSelect">
-              <option value="available">متوفر غاز</option>
-              <option value="unavailable">غير متوفر</option>
-            </select>
+      <!-- تبويب حساب الساكن -->
+      <div id="acctab-resident" class="account-subpage active">
+        <div class="hero-card">
+          <div id="accountSummary" class="status-box" style="display:none;"></div>
+          <div class="form-group">
+            <label>الاسم الكامل</label>
+            <input type="text" id="regName" placeholder="مثال: محمد طه محمد" />
           </div>
-          <div class="toggle-box">
-            <label for="agentShopSelect">حالة المحل</label>
-            <select id="agentShopSelect">
-              <option value="open">المحل مفتوح</option>
-              <option value="closed">المحل مغلق</option>
-            </select>
+          <div class="form-group">
+            <label>رقم الموبايل</label>
+            <input type="tel" id="regPhone" placeholder="09xxxxxxxx" />
+          </div>
+          <div class="form-group">
+            <label>القطاع / الشارع داخل المخيم</label>
+            <input type="text" id="regSector" placeholder="مثال: الشارع الثاني - قرب المسجد" />
+          </div>
+          <button class="btn" id="btnRegister">حفظ / تسجيل الحساب</button>
+
+          <hr style="border-color:var(--card-border); margin:14px 0;" />
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <span id="notifPermissionStatus" style="font-size:12.5px; color:var(--text-muted);">إشعارات الجهاز</span>
+            <button class="btn btn-outline btn-small" id="btnEnableNotif" style="margin:0;">تفعيل إشعارات الجهاز</button>
           </div>
         </div>
-
-        <div class="form-group">
-          <label>أوقات فتح المحل والتوزيع</label>
-          <input type="text" id="agentHoursInput" placeholder="مثال: اليوم من الساعة 1:00 ظهراً حتى 5:00 مساءً" />
-        </div>
-
-        <div class="form-group">
-          <label>عنوان المحل / ملاحظة للسكان</label>
-          <input type="text" id="agentNoteInput" placeholder="مثال: الشارع الرئيسي - التوزيع حسب الدور" />
-        </div>
-
-        <button class="btn" id="btnSaveAgentSettings">حفظ وتحديث حالة المحل</button>
-
-        <hr style="border-color:var(--card-border); margin:16px 0;" />
-        <h4 style="color:var(--gold-light); font-size:13.5px; margin-bottom:8px;">تغيير كلمة سر المعتمد</h4>
-        <div class="form-group">
-          <input type="password" id="agentNewPass" placeholder="كلمة السر الجديدة (4 خانات على الأقل)" />
-        </div>
-        <button class="btn btn-outline" id="btnChangeAgentPass">تحديث كلمة سر المعتمد</button>
       </div>
 
-      <div class="section-header"><div class="section-title">دخول الإدارة (لجنة الحي)</div></div>
-      <div id="admin-login-box" class="hero-card">
-        <div class="form-group"><input type="password" id="adminPass" placeholder="أدخل رمز الإدارة" /></div>
-        <button class="btn btn-outline" id="btnUnlockAdmin">فتح الإدارة</button>
-      </div>
-
-      <div id="admin-panel" class="hero-card" style="display:none;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-          <span style="color:var(--gold-light); font-weight:700; font-size:14px;">لوحة تحكم الإدارة</span>
-          <button class="btn btn-outline btn-small" id="btnLockAdmin" style="margin:0;">قفل</button>
+      <!-- تبويب حسابات مقدمي الخدمة (غاز / صيدليات / عيادات) -->
+      <div id="acctab-providers" class="account-subpage">
+        <div id="provider-login-box" class="hero-card">
+          <div class="form-group">
+            <label>اختر نوع الحساب</label>
+            <select id="providerCategorySelect">
+              <option value="gasAgents">معتمدو الغاز</option>
+              <option value="pharmacies">الصيدليات</option>
+              <option value="clinics">عيادات الأطباء</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>اختر الحساب</label>
+            <select id="providerItemSelect"></select>
+          </div>
+          <div class="form-group">
+            <label>كلمة السر</label>
+            <input type="password" id="providerPassInput" placeholder="أدخل كلمة السر الخاصة بحسابك" />
+          </div>
+          <button class="btn" id="btnProviderLogin">دخول إلى حسابي</button>
         </div>
 
-        <div class="admin-tabs">
-          <button class="admin-tab-btn active" data-admintab="srv">الخدمات</button>
-          <button class="admin-tab-btn" data-admintab="agents">المعتمدون</button>
-          <button class="admin-tab-btn" data-admintab="ann">أخبار المخيم</button>
-          <button class="admin-tab-btn" data-admintab="cmp">الشكاوى</button>
-          <button class="admin-tab-btn" data-admintab="sec">كلمة السر</button>
-        </div>
+        <div id="provider-panel" class="hero-card" style="display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <span id="providerPanelTitle" style="color:var(--gold-light); font-weight:800; font-size:15px;"></span>
+            <button class="btn btn-outline btn-small" id="btnProviderLogout" style="margin:0;">خروج</button>
+          </div>
 
-        <div id="admintab-srv" class="admin-subpage active">
-          <div class="form-group"><label>المازوت</label><input type="text" id="edit-fuel" /></div>
-          <div class="form-group"><label>الكهرباء</label><input type="text" id="edit-elec" /></div>
-          <div class="form-group"><label>المياه</label><input type="text" id="edit-water" /></div>
-          <button class="btn" id="btnSaveServices">حفظ مواعيد الخدمات</button>
-        </div>
+          <div class="toggle-grid">
+            <div class="toggle-box">
+              <label id="providerAvailLabel" for="providerAvailSelect">التوفر</label>
+              <select id="providerAvailSelect">
+                <option value="available">متوفر</option>
+                <option value="unavailable">غير متوفر</option>
+              </select>
+            </div>
+            <div class="toggle-box">
+              <label id="providerOpenLabel" for="providerOpenSelect">حالة الدوام</label>
+              <select id="providerOpenSelect">
+                <option value="open">مفتوح</option>
+                <option value="closed">مغلق</option>
+              </select>
+            </div>
+          </div>
 
-        <div id="admintab-agents" class="admin-subpage">
-          <div id="admin-agents-list"></div>
-        </div>
+          <div class="form-group">
+            <label>أوقات الدوام والاستقبال</label>
+            <input type="text" id="providerHoursInput" placeholder="مثال: اليوم من 1:00 ظهراً حتى 5:00 مساءً" />
+          </div>
 
-        <div id="admintab-ann" class="admin-subpage">
-          <h4 style="color:var(--gold-light); font-size:14px; margin-bottom:8px;">نشر خبر وإرسال إشعار</h4>
-          <div class="form-group"><input type="text" id="new-ann-title" placeholder="عنوان الخبر" /></div>
-          <div class="form-group"><textarea id="new-ann-body" rows="2" placeholder="نص الخبر"></textarea></div>
-          <button class="btn" id="btnAddAnn">نشر الخبر وإرسال الإشعار</button>
+          <div class="form-group">
+            <label>العنوان / التخصص / ملاحظة للسكان</label>
+            <input type="text" id="providerNoteInput" placeholder="مثال: الشارع الرئيسي - التوزيع حسب الدور" />
+          </div>
+
+          <button class="btn" id="btnSaveProviderSettings">حفظ وتحديث الحالة للجميع</button>
 
           <hr style="border-color:var(--card-border); margin:16px 0;" />
-          <h4 style="color:var(--gold-light); font-size:14px; margin-bottom:8px;">الأخبار المنشورة (تعديل / حذف)</h4>
-          <div id="admin-announcements-list"></div>
+          <h4 style="color:var(--gold-light); font-size:13.5px; margin-bottom:8px;">تغيير كلمة السر الخاصة بحسابي</h4>
+          <div class="form-group">
+            <input type="password" id="providerNewPass" placeholder="كلمة السر الجديدة (4 خانات على الأقل)" />
+          </div>
+          <button class="btn btn-outline" id="btnChangeProviderPass">تحديث كلمة السر</button>
+        </div>
+      </div>
+
+      <!-- تبويب الإدارة -->
+      <div id="acctab-admin" class="account-subpage">
+        <div id="admin-login-box" class="hero-card">
+          <div class="form-group"><input type="password" id="adminPass" placeholder="أدخل رمز الإدارة" /></div>
+          <button class="btn btn-outline" id="btnUnlockAdmin">فتح الإدارة</button>
         </div>
 
-        <div id="admintab-cmp" class="admin-subpage">
-          <h4 style="color:var(--gold-light); font-size:14px; margin-bottom:8px;">مراجعة الشكاوى وقبولها للنشر</h4>
-          <div id="admin-complaints-list"></div>
-        </div>
+        <div id="admin-panel" class="hero-card" style="display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <span style="color:var(--gold-light); font-weight:700; font-size:14px;">لوحة تحكم الإدارة</span>
+            <button class="btn btn-outline btn-small" id="btnLockAdmin" style="margin:0;">قفل</button>
+          </div>
 
-        <div id="admintab-sec" class="admin-subpage">
-          <h4 style="color:var(--gold-light); font-size:14px; margin-bottom:8px;">تغيير رمز دخول الإدارة</h4>
-          <div class="form-group"><label>الرمز الحالي</label><input type="password" id="oldAdminPass" /></div>
-          <div class="form-group"><label>الرمز الجديد</label><input type="password" id="newAdminPass" /></div>
-          <div class="form-group"><label>تأكيد الرمز الجديد</label><input type="password" id="confirmAdminPass" /></div>
-          <button class="btn" id="btnChangeAdminPass">تحديث كلمة السر</button>
+          <div class="admin-tabs">
+            <button class="admin-tab-btn active" data-admintab="srv">الخدمات</button>
+            <button class="admin-tab-btn" data-admintab="providers">مقدمو الخدمة</button>
+            <button class="admin-tab-btn" data-admintab="ann">أخبار المخيم</button>
+            <button class="admin-tab-btn" data-admintab="cmp">الشكاوى</button>
+            <button class="admin-tab-btn" data-admintab="stats">الإحصائيات</button>
+            <button class="admin-tab-btn" data-admintab="sec">كلمة السر</button>
+          </div>
+
+          <div id="admintab-srv" class="admin-subpage active">
+            <div class="form-group"><label>المازوت</label><input type="text" id="edit-fuel" /></div>
+            <div class="form-group"><label>الكهرباء</label><input type="text" id="edit-elec" /></div>
+            <div class="form-group"><label>المياه</label><input type="text" id="edit-water" /></div>
+            <button class="btn" id="btnSaveServices">حفظ مواعيد الخدمات</button>
+          </div>
+
+          <div id="admintab-providers" class="admin-subpage">
+            <div class="form-group">
+              <label>اختر القسم لإدارة حساباته</label>
+              <select id="adminProviderCatSelect">
+                <option value="gasAgents">معتمدو الغاز</option>
+                <option value="pharmacies">الصيدليات</option>
+                <option value="clinics">عيادات الأطباء</option>
+              </select>
+            </div>
+            <div id="admin-providers-list"></div>
+          </div>
+
+          <div id="admintab-ann" class="admin-subpage">
+            <h4 style="color:var(--gold-light); font-size:14px; margin-bottom:8px;">نشر خبر وإرسال إشعار</h4>
+            <div class="form-group"><input type="text" id="new-ann-title" placeholder="عنوان الخبر" /></div>
+            <div class="form-group"><textarea id="new-ann-body" rows="2" placeholder="نص الخبر"></textarea></div>
+            <button class="btn" id="btnAddAnn">نشر الخبر وإرسال الإشعار</button>
+
+            <hr style="border-color:var(--card-border); margin:16px 0;" />
+            <h4 style="color:var(--gold-light); font-size:14px; margin-bottom:8px;">الأخبار المنشورة (تعديل / حذف)</h4>
+            <div id="admin-announcements-list"></div>
+          </div>
+
+          <div id="admintab-cmp" class="admin-subpage">
+            <h4 style="color:var(--gold-light); font-size:14px; margin-bottom:8px;">مراجعة الشكاوى وقبولها للنشر</h4>
+            <div id="admin-complaints-list"></div>
+          </div>
+
+          <div id="admintab-stats" class="admin-subpage">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px;">
+              <h4 style="color:var(--gold-light); font-size:14px;">إحصائيات الزوار الفريدين</h4>
+              <button class="btn btn-outline btn-small" id="btnRefreshStats" style="margin:0;">تحديث الآن</button>
+            </div>
+            <div class="stats-grid">
+              <div class="stat-card"><small>زوار اليوم</small><strong id="statToday">0</strong></div>
+              <div class="stat-card"><small>آخر 7 أيام (أسبوعي)</small><strong id="statWeek">0</strong></div>
+              <div class="stat-card"><small>آخر 30 يوماً (شهري)</small><strong id="statMonth">0</strong></div>
+              <div class="stat-card"><small>إجمالي المسجل</small><strong id="statTotal">0</strong></div>
+            </div>
+            <p id="statsUpdatedAt" style="font-size:12px; color:var(--text-muted); text-align:center;">يتم الحساب من Firebase تلقائياً.</p>
+          </div>
+
+          <div id="admintab-sec" class="admin-subpage">
+            <h4 style="color:var(--gold-light); font-size:14px; margin-bottom:8px;">تغيير رمز دخول الإدارة</h4>
+            <div class="form-group"><label>الرمز الحالي</label><input type="password" id="oldAdminPass" /></div>
+            <div class="form-group"><label>الرمز الجديد</label><input type="password" id="newAdminPass" /></div>
+            <div class="form-group"><label>تأكيد الرمز الجديد</label><input type="password" id="confirmAdminPass" /></div>
+            <button class="btn" id="btnChangeAdminPass">تحديث كلمة السر</button>
+          </div>
         </div>
       </div>
     </div>
@@ -455,6 +526,39 @@
         try { localStorage.setItem(key, val); } catch (e) { memoryStore[key] = val; }
       }
 
+      const CATEGORY_META = {
+        gasAgents: {
+          label: 'معتمدو الغاز',
+          icon: '&#128293;',
+          availLabel: 'توفر الغاز',
+          availOn: 'متوفر غاز',
+          availOff: 'غير متوفر',
+          openLabel: 'حالة المحل',
+          openOn: 'المحل مفتوح',
+          openOff: 'المحل مغلق'
+        },
+        pharmacies: {
+          label: 'الصيدليات',
+          icon: '&#128138;',
+          availLabel: 'توفر الأدوية',
+          availOn: 'متوفرة أدوية',
+          availOff: 'نقص أدوية',
+          openLabel: 'حالة الصيدلية',
+          openOn: 'الصيدلية مفتوحة',
+          openOff: 'الصيدلية مغلقة'
+        },
+        clinics: {
+          label: 'عيادات الأطباء',
+          icon: '&#129658;',
+          availLabel: 'استقبال المرضى',
+          availOn: 'يستقبل مرضى',
+          availOff: 'متوقف حالياً',
+          openLabel: 'حالة العيادة',
+          openOn: 'العيادة مفتوحة',
+          openOff: 'العيادة مغلقة'
+        }
+      };
+
       const defaultData = {
         adminPassword: '1234',
         user: null,
@@ -462,6 +566,16 @@
           { id: 1, name: 'المعتمد الأول', gasAvailable: true, shopOpen: true, hours: 'مفتوح اليوم: من 1:00 ظهراً حتى 5:00 مساءً', note: 'الشارع الرئيسي - التوزيع حسب الدور', password: '' },
           { id: 2, name: 'المعتمد الثاني', gasAvailable: false, shopOpen: false, hours: 'يفتح غداً الساعة 10:00 صباحاً', note: 'قرب المسجد الكبير - لا يتوفر غاز حالياً', password: '' },
           { id: 3, name: 'المعتمد الثالث', gasAvailable: true, shopOpen: true, hours: 'مفتوح الآن: حتى الساعة 4:00 عصراً', note: 'القطاع الجنوبي - إحضار البطاقة الذكية', password: '' }
+        ],
+        pharmacies: [
+          { id: 1, name: 'صيدلية العائدين', gasAvailable: true, shopOpen: true, hours: 'مفتوحة اليوم: 9:00 ص - 9:00 م', note: 'الشارع الرئيسي - أدوية عامة وإسعافات', password: '' },
+          { id: 2, name: 'صيدلية الشفاء', gasAvailable: true, shopOpen: false, hours: 'تفتح الساعة 4:00 عصراً', note: 'قرب المسجد الكبير', password: '' },
+          { id: 3, name: 'صيدلية المناوبة', gasAvailable: false, shopOpen: true, hours: 'مفتوحة للحالات الطارئة', note: 'القطاع الجنوبي', password: '' }
+        ],
+        clinics: [
+          { id: 1, name: 'عيادة الطب العام', gasAvailable: true, shopOpen: true, hours: 'اليوم: 10:00 ص - 3:00 ظهراً', note: 'الشارع الرئيسي - معاينات عامة', password: '' },
+          { id: 2, name: 'عيادة الأطفال', gasAvailable: true, shopOpen: false, hours: 'تفتح غداً الساعة 11:00 ص', note: 'القطاع الأوسط', password: '' },
+          { id: 3, name: 'عيادة الأسنان', gasAvailable: false, shopOpen: false, hours: 'بانتظار تحديد الموعد', note: 'قرب المركز الصحي', password: '' }
         ],
         fuel: 'توزيع الدفعة الحالية • راجع قائمة المستفيدين لدى لجنة الحي',
         elec: 'الجاية: الساعة 2:30 • حسب برنامج التقنين',
@@ -478,7 +592,93 @@
 
       const USER_KEY = 'mukhaim_local_user_v1';
       const SEEN_ANN_KEY = 'mukhaim_seen_anns_v1';
+      const VISITOR_KEY = 'mukhaim_visitor_id_v1';
       const CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 10);
+
+      function getVisitorId() {
+        let vid = readStore(VISITOR_KEY);
+        if (!vid) {
+          vid = 'v_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+          writeStore(VISITOR_KEY, vid);
+        }
+        return vid;
+      }
+
+      function getDateKeyOffset(offsetDays) {
+        const d = new Date();
+        d.setDate(d.getDate() - offsetDays);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return y + '-' + m + '-' + day;
+      }
+
+      async function recordDailyVisit() {
+        const todayKey = getDateKeyOffset(0);
+        const sentKey = 'mukhaim_visit_sent_' + todayKey;
+        if (readStore(sentKey) === '1') return;
+        const vid = getVisitorId();
+        try {
+          const url = DB_BASE + '/analytics/daily/' + todayKey + '/' + vid + '.json';
+          const res = await fetch(url, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(true)
+          });
+          if (res.ok) writeStore(sentKey, '1');
+        } catch (e) {}
+      }
+
+      async function loadAnalyticsStats() {
+        const statusEl = document.getElementById('statsUpdatedAt');
+        try {
+          const res = await fetch(ANALYTICS_DAILY_URL + '?t=' + Date.now(), { cache: 'no-store' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const daily = await res.json();
+          if (!daily || typeof daily !== 'object') {
+            document.getElementById('statToday').textContent = '0';
+            document.getElementById('statWeek').textContent = '0';
+            document.getElementById('statMonth').textContent = '0';
+            document.getElementById('statTotal').textContent = '0';
+            if (statusEl) statusEl.textContent = 'لا توجد بيانات زيارات بعد.';
+            return;
+          }
+
+          const todayKey = getDateKeyOffset(0);
+          const weekSet = new Set();
+          const monthSet = new Set();
+          for (let i = 0; i < 30; i++) {
+            const dk = getDateKeyOffset(i);
+            if (i < 7) weekSet.add(dk);
+            monthSet.add(dk);
+          }
+
+          const todayCount = daily[todayKey] && typeof daily[todayKey] === 'object'
+            ? Object.keys(daily[todayKey]).length
+            : 0;
+
+          let weekCount = 0;
+          let monthCount = 0;
+          let totalCount = 0;
+
+          Object.keys(daily).forEach(dk => {
+            const bucket = daily[dk];
+            if (!bucket || typeof bucket !== 'object') return;
+            const c = Object.keys(bucket).length;
+            totalCount += c;
+            if (weekSet.has(dk)) weekCount += c;
+            if (monthSet.has(dk)) monthCount += c;
+          });
+
+          document.getElementById('statToday').textContent = String(todayCount);
+          document.getElementById('statWeek').textContent = String(weekCount);
+          document.getElementById('statMonth').textContent = String(monthCount);
+          document.getElementById('statTotal').textContent = String(totalCount);
+          if (statusEl) statusEl.textContent = 'آخر تحديث: ' + new Date().toLocaleTimeString('ar-SY');
+        } catch (e) {
+          if (statusEl) statusEl.textContent = 'تعذر جلب الإحصائيات حالياً.';
+        }
+      }
 
       function loadLocalUser() {
         try {
@@ -510,25 +710,25 @@
         } catch (e) {}
       }
 
-      function normalizeAgent(a, fallback) {
-        const legacyAvailable = typeof a.available === 'boolean' ? a.available : fallback.gasAvailable;
-        return {
-          id: a.id || fallback.id,
-          name: a.name || fallback.name,
-          gasAvailable: typeof a.gasAvailable === 'boolean' ? a.gasAvailable : legacyAvailable,
-          shopOpen: typeof a.shopOpen === 'boolean' ? a.shopOpen : legacyAvailable,
-          hours: a.hours || fallback.hours,
-          note: a.note || '',
-          password: a.password || ''
-        };
+      function normalizeProviderList(rawList, fallbackList) {
+        const list = Array.isArray(rawList) && rawList.length ? rawList : fallbackList;
+        return list.map((item, idx) => {
+          const fb = fallbackList[idx] || fallbackList[0];
+          const legacyAvailable = typeof item.available === 'boolean' ? item.available : fb.gasAvailable;
+          return {
+            id: item.id || fb.id || (idx + 1),
+            name: item.name || fb.name,
+            gasAvailable: typeof item.gasAvailable === 'boolean' ? item.gasAvailable : legacyAvailable,
+            shopOpen: typeof item.shopOpen === 'boolean' ? item.shopOpen : legacyAvailable,
+            hours: item.hours || fb.hours,
+            note: item.note || '',
+            password: item.password || ''
+          };
+        });
       }
 
       function normalizeData(source) {
         const base = source && typeof source === 'object' ? source : {};
-        const rawAgents = Array.isArray(base.gasAgents) && base.gasAgents.length === 3
-          ? base.gasAgents
-          : defaultData.gasAgents;
-        const agents = rawAgents.map((a, idx) => normalizeAgent(a, defaultData.gasAgents[idx] || defaultData.gasAgents[0]));
         const rawComplaints = Array.isArray(base.complaints) ? base.complaints : defaultData.complaints;
         const complaints = rawComplaints.map(c => ({
           id: c.id || Date.now(),
@@ -541,7 +741,9 @@
         return {
           adminPassword: base.adminPassword || '1234',
           user: loadLocalUser() || base.user || null,
-          gasAgents: agents,
+          gasAgents: normalizeProviderList(base.gasAgents, defaultData.gasAgents),
+          pharmacies: normalizeProviderList(base.pharmacies, defaultData.pharmacies),
+          clinics: normalizeProviderList(base.clinics, defaultData.clinics),
           fuel: base.fuel || defaultData.fuel,
           elec: base.elec || defaultData.elec,
           water: base.water || defaultData.water,
@@ -554,13 +756,13 @@
 
       let appData;
       try {
-        const cached = JSON.parse(readStore('mukhaim_app_v7') || readStore('camp_state') || 'null');
+        const cached = JSON.parse(readStore('mukhaim_app_v8') || readStore('mukhaim_app_v7') || readStore('camp_state') || 'null');
         appData = normalizeData(cached || defaultData);
       } catch (e) {
         appData = normalizeData(defaultData);
       }
 
-      let loggedAgentId = null;
+      let loggedProvider = null;
       let toastTimer = null;
       let isFirstRemoteSync = true;
       let streamSource = null;
@@ -578,6 +780,8 @@
         return {
           adminPassword: appData.adminPassword,
           gasAgents: appData.gasAgents,
+          pharmacies: appData.pharmacies,
+          clinics: appData.clinics,
           fuel: appData.fuel,
           elec: appData.elec,
           water: appData.water,
@@ -592,7 +796,7 @@
         const syncRemote = options.syncRemote !== false;
         appData.updatedAt = Date.now();
         appData.updatedBy = CLIENT_ID;
-        writeStore('mukhaim_app_v7', JSON.stringify(appData));
+        writeStore('mukhaim_app_v8', JSON.stringify(appData));
         if (appData.user) saveLocalUser(appData.user);
         renderAll();
         if (syncRemote && typeof saveSharedState === 'function') {
@@ -608,7 +812,11 @@
         }
 
         const prevAnns = appData.announcements || [];
-        const prevAgentsSig = JSON.stringify(appData.gasAgents || []);
+        const prevProvidersSig = JSON.stringify({
+          g: appData.gasAgents,
+          p: appData.pharmacies,
+          c: appData.clinics
+        });
         const prevSrvSig = JSON.stringify({ f: appData.fuel, e: appData.elec, w: appData.water });
 
         appData = normalizeData({
@@ -616,7 +824,7 @@
           ...remote,
           user: loadLocalUser() || appData.user
         });
-        writeStore('mukhaim_app_v7', JSON.stringify(appData));
+        writeStore('mukhaim_app_v8', JSON.stringify(appData));
         renderAll();
 
         if (notifyOnDiff && remote.updatedBy && remote.updatedBy !== CLIENT_ID) {
@@ -631,11 +839,15 @@
             return;
           }
 
-          const nextAgentsSig = JSON.stringify(appData.gasAgents || []);
+          const nextProvidersSig = JSON.stringify({
+            g: appData.gasAgents,
+            p: appData.pharmacies,
+            c: appData.clinics
+          });
           const nextSrvSig = JSON.stringify({ f: appData.fuel, e: appData.elec, w: appData.water });
-          if (prevAgentsSig !== nextAgentsSig) {
-            showInAppAlert('تحديث حالة الغاز', 'تم تحديث بيانات معتمدي الغاز في المخيم');
-            sendDeviceNotification('مخيم العائدين', 'تم تحديث حالة معتمدي الغاز');
+          if (prevProvidersSig !== nextProvidersSig) {
+            showInAppAlert('تحديث الخدمات', 'تم تحديث حالة الغاز أو الصيدليات أو العيادات');
+            sendDeviceNotification('مخيم العائدين', 'تم تحديث حالة الخدمات في الحي');
           } else if (prevSrvSig !== nextSrvSig) {
             showInAppAlert('تحديث الخدمات', 'تم تحديث مواعيد المازوت أو الكهرباء أو المياه');
             sendDeviceNotification('مخيم العائدين', 'تم تحديث مواعيد الخدمات اليومية');
@@ -743,23 +955,24 @@
         } catch (e) {}
       }
 
-      function renderGasAgentCard(agent) {
-        const gasBadge = agent.gasAvailable
-          ? '<span class="gas-status gas-open"><span class="dot dot-green"></span>متوفر غاز</span>'
-          : '<span class="gas-status gas-closed"><span class="dot dot-red"></span>غير متوفر</span>';
+      function renderProviderCard(item, categoryKey) {
+        const meta = CATEGORY_META[categoryKey];
+        const availBadge = item.gasAvailable
+          ? '<span class="gas-status gas-open"><span class="dot dot-green"></span>' + meta.availOn + '</span>'
+          : '<span class="gas-status gas-closed"><span class="dot dot-red"></span>' + meta.availOff + '</span>';
 
-        const shopBadge = agent.shopOpen
-          ? '<span class="gas-status shop-open"><span class="dot dot-blue"></span>المحل مفتوح</span>'
-          : '<span class="gas-status shop-closed"><span class="dot dot-gray"></span>المحل مغلق</span>';
+        const openBadge = item.shopOpen
+          ? '<span class="gas-status shop-open"><span class="dot dot-blue"></span>' + meta.openOn + '</span>'
+          : '<span class="gas-status shop-closed"><span class="dot dot-gray"></span>' + meta.openOff + '</span>';
 
         return (
           '<div class="card">' +
             '<div class="card-right">' +
-              '<div class="icon-box">&#128293;</div>' +
+              '<div class="icon-box">' + meta.icon + '</div>' +
               '<div class="card-info">' +
-                '<h4><span>' + escapeHtml(agent.name) + '</span><span class="status-badges">' + gasBadge + shopBadge + '</span></h4>' +
-                '<p style="color:#e2efe9; font-weight:600;">&#128337; ' + escapeHtml(agent.hours) + '</p>' +
-                '<p>' + escapeHtml(agent.note) + '</p>' +
+                '<h4><span>' + escapeHtml(item.name) + '</span><span class="status-badges">' + availBadge + openBadge + '</span></h4>' +
+                '<p style="color:#e2efe9; font-weight:600;">&#128337; ' + escapeHtml(item.hours) + '</p>' +
+                '<p>' + escapeHtml(item.note) + '</p>' +
               '</div>' +
             '</div>' +
           '</div>'
@@ -778,6 +991,16 @@
         syncFromFirebase();
       }
 
+      function switchAccountSubTab(subName) {
+        document.querySelectorAll('.account-subpage').forEach(p => p.classList.remove('active'));
+        const sub = document.getElementById('acctab-' + subName);
+        if (sub) sub.classList.add('active');
+
+        document.querySelectorAll('.account-tab-btn').forEach(b => {
+          b.classList.toggle('active', b.dataset.acctab === subName);
+        });
+      }
+
       function switchAdminSubTab(subName) {
         document.querySelectorAll('.admin-subpage').forEach(p => p.classList.remove('active'));
         const sub = document.getElementById('admintab-' + subName);
@@ -786,6 +1009,52 @@
         document.querySelectorAll('.admin-tab-btn').forEach(b => {
           b.classList.toggle('active', b.dataset.admintab === subName);
         });
+        if (subName === 'stats') loadAnalyticsStats();
+      }
+
+      function syncProviderLoginLabelsAndOptions() {
+        const cat = document.getElementById('providerCategorySelect').value || 'gasAgents';
+        const meta = CATEGORY_META[cat];
+        document.getElementById('providerAvailLabel').textContent = meta.availLabel;
+        document.getElementById('providerOpenLabel').textContent = meta.openLabel;
+
+        const availSel = document.getElementById('providerAvailSelect');
+        availSel.options[0].textContent = meta.availOn;
+        availSel.options[1].textContent = meta.availOff;
+
+        const openSel = document.getElementById('providerOpenSelect');
+        openSel.options[0].textContent = meta.openOn;
+        openSel.options[1].textContent = meta.openOff;
+
+        const itemSel = document.getElementById('providerItemSelect');
+        const prevVal = itemSel.value;
+        const list = appData[cat] || [];
+        itemSel.innerHTML = list.map(a =>
+          '<option value="' + a.id + '">' + escapeHtml(a.name) + '</option>'
+        ).join('');
+        if (prevVal && list.some(x => String(x.id) === String(prevVal))) {
+          itemSel.value = prevVal;
+        }
+      }
+
+      function renderAdminProvidersList() {
+        const cat = document.getElementById('adminProviderCatSelect').value || 'gasAgents';
+        const meta = CATEGORY_META[cat];
+        const list = appData[cat] || [];
+
+        document.getElementById('admin-providers-list').innerHTML = list.map(a =>
+          '<div class="complaint-item">' +
+            '<div class="form-group" style="margin-bottom:8px;">' +
+              '<label>اسم الحساب (' + meta.label + ' #' + a.id + ')</label>' +
+              '<input type="text" id="adm-pr-name-' + cat + '-' + a.id + '" value="' + escapeHtml(a.name) + '" />' +
+            '</div>' +
+            '<div class="form-group" style="margin-bottom:8px;">' +
+              '<label>كلمة السر</label>' +
+              '<input type="password" id="adm-pr-pass-' + cat + '-' + a.id + '" value="' + escapeHtml(a.password) + '" placeholder="تعيين أو تغيير كلمة السر" />' +
+            '</div>' +
+            '<button class="btn btn-small" data-save-provider-admin="' + cat + ':' + a.id + '">حفظ بيانات الحساب</button>' +
+          '</div>'
+        ).join('');
       }
 
       function renderAll() {
@@ -807,30 +1076,20 @@
           }
         }
 
-        const agentsHtml = appData.gasAgents.map(renderGasAgentCard).join('');
-        document.getElementById('home-gas-agents').innerHTML = agentsHtml;
-        document.getElementById('services-gas-agents').innerHTML = agentsHtml;
+        const gasHtml = appData.gasAgents.map(a => renderProviderCard(a, 'gasAgents')).join('');
+        document.getElementById('home-gas-agents').innerHTML = gasHtml;
+        document.getElementById('services-gas-agents').innerHTML = gasHtml;
 
-        const agentSelect = document.getElementById('agentSelect');
-        const prevSelected = agentSelect.value;
-        agentSelect.innerHTML = appData.gasAgents.map(a =>
-          '<option value="' + a.id + '">' + escapeHtml(a.name) + '</option>'
-        ).join('');
-        if (prevSelected) agentSelect.value = prevSelected;
+        const pharmHtml = appData.pharmacies.map(a => renderProviderCard(a, 'pharmacies')).join('');
+        document.getElementById('home-pharmacies').innerHTML = pharmHtml;
+        document.getElementById('services-pharmacies').innerHTML = pharmHtml;
 
-        document.getElementById('admin-agents-list').innerHTML = appData.gasAgents.map(a =>
-          '<div class="complaint-item">' +
-            '<div class="form-group" style="margin-bottom:8px;">' +
-              '<label>اسم المعتمد #' + a.id + '</label>' +
-              '<input type="text" id="adm-ag-name-' + a.id + '" value="' + escapeHtml(a.name) + '" />' +
-            '</div>' +
-            '<div class="form-group" style="margin-bottom:8px;">' +
-              '<label>كلمة سر المعتمد #' + a.id + '</label>' +
-              '<input type="password" id="adm-ag-pass-' + a.id + '" value="' + escapeHtml(a.password) + '" placeholder="تعيين أو تغيير كلمة السر" />' +
-            '</div>' +
-            '<button class="btn btn-small" data-save-agent-admin="' + a.id + '">حفظ بيانات المعتمد</button>' +
-          '</div>'
-        ).join('');
+        const clinicHtml = appData.clinics.map(a => renderProviderCard(a, 'clinics')).join('');
+        document.getElementById('home-clinics').innerHTML = clinicHtml;
+        document.getElementById('services-clinics').innerHTML = clinicHtml;
+
+        syncProviderLoginLabelsAndOptions();
+        renderAdminProvidersList();
 
         document.getElementById('home-fuel-desc').textContent = appData.fuel;
         document.getElementById('srv-fuel').textContent = appData.fuel;
@@ -929,11 +1188,21 @@
         });
       });
 
+      document.querySelectorAll('[data-acctab]').forEach(btn => {
+        btn.addEventListener('click', function () {
+          switchAccountSubTab(this.dataset.acctab);
+        });
+      });
+
       document.querySelectorAll('[data-admintab]').forEach(btn => {
         btn.addEventListener('click', function () {
           switchAdminSubTab(this.dataset.admintab);
         });
       });
+
+      document.getElementById('providerCategorySelect').addEventListener('change', syncProviderLoginLabelsAndOptions);
+      document.getElementById('adminProviderCatSelect').addEventListener('change', renderAdminProvidersList);
+      document.getElementById('btnRefreshStats').addEventListener('click', loadAnalyticsStats);
 
       document.getElementById('btnEnableNotif').addEventListener('click', requestDeviceNotificationPermission);
 
@@ -965,74 +1234,88 @@
         alert('تم تسجيل الحساب بنجاح');
       });
 
-      document.getElementById('btnAgentLogin').addEventListener('click', function () {
-        const id = Number(document.getElementById('agentSelect').value);
-        const pass = document.getElementById('agentPassInput').value.trim();
-        const agent = appData.gasAgents.find(a => a.id === id);
-        if (!agent) return;
-        if (!agent.password) return alert('لم يتم تعيين كلمة سر لهذا المعتمد بعد من الإدارة');
-        if (pass === agent.password) {
-          loggedAgentId = id;
-          document.getElementById('agent-login-box').style.display = 'none';
-          document.getElementById('agent-panel').style.display = 'block';
-          document.getElementById('agentPanelTitle').textContent = 'لوحة: ' + agent.name;
-          document.getElementById('agentGasSelect').value = agent.gasAvailable ? 'available' : 'unavailable';
-          document.getElementById('agentShopSelect').value = agent.shopOpen ? 'open' : 'closed';
-          document.getElementById('agentHoursInput').value = agent.hours;
-          document.getElementById('agentNoteInput').value = agent.note;
+      document.getElementById('btnProviderLogin').addEventListener('click', function () {
+        const cat = document.getElementById('providerCategorySelect').value;
+        const id = Number(document.getElementById('providerItemSelect').value);
+        const pass = document.getElementById('providerPassInput').value.trim();
+        const list = appData[cat] || [];
+        const item = list.find(a => a.id === id);
+        if (!item) return;
+        if (!item.password) return alert('لم يتم تعيين كلمة سر لهذا الحساب بعد من الإدارة');
+        if (pass === item.password) {
+          loggedProvider = { category: cat, id: id };
+          const meta = CATEGORY_META[cat];
+          document.getElementById('provider-login-box').style.display = 'none';
+          document.getElementById('provider-panel').style.display = 'block';
+          document.getElementById('providerPanelTitle').textContent = 'لوحة ' + meta.label + ': ' + item.name;
+          document.getElementById('providerAvailLabel').textContent = meta.availLabel;
+          document.getElementById('providerOpenLabel').textContent = meta.openLabel;
+          document.getElementById('providerAvailSelect').options[0].textContent = meta.availOn;
+          document.getElementById('providerAvailSelect').options[1].textContent = meta.availOff;
+          document.getElementById('providerOpenSelect').options[0].textContent = meta.openOn;
+          document.getElementById('providerOpenSelect').options[1].textContent = meta.openOff;
+          document.getElementById('providerAvailSelect').value = item.gasAvailable ? 'available' : 'unavailable';
+          document.getElementById('providerOpenSelect').value = item.shopOpen ? 'open' : 'closed';
+          document.getElementById('providerHoursInput').value = item.hours;
+          document.getElementById('providerNoteInput').value = item.note;
         } else {
-          alert('كلمة سر المعتمد غير صحيحة');
+          alert('كلمة السر غير صحيحة');
         }
       });
 
-      document.getElementById('btnAgentLogout').addEventListener('click', function () {
-        loggedAgentId = null;
-        document.getElementById('agent-panel').style.display = 'none';
-        document.getElementById('agent-login-box').style.display = 'block';
-        document.getElementById('agentPassInput').value = '';
+      document.getElementById('btnProviderLogout').addEventListener('click', function () {
+        loggedProvider = null;
+        document.getElementById('provider-panel').style.display = 'none';
+        document.getElementById('provider-login-box').style.display = 'block';
+        document.getElementById('providerPassInput').value = '';
       });
 
-      document.getElementById('btnSaveAgentSettings').addEventListener('click', function () {
-        const agent = appData.gasAgents.find(a => a.id === loggedAgentId);
-        if (!agent) return;
-        agent.gasAvailable = document.getElementById('agentGasSelect').value === 'available';
-        agent.shopOpen = document.getElementById('agentShopSelect').value === 'open';
-        agent.hours = document.getElementById('agentHoursInput').value.trim() || 'غير محدد';
-        agent.note = document.getElementById('agentNoteInput').value.trim();
+      document.getElementById('btnSaveProviderSettings').addEventListener('click', function () {
+        if (!loggedProvider) return;
+        const meta = CATEGORY_META[loggedProvider.category];
+        const item = (appData[loggedProvider.category] || []).find(a => a.id === loggedProvider.id);
+        if (!item) return;
+
+        item.gasAvailable = document.getElementById('providerAvailSelect').value === 'available';
+        item.shopOpen = document.getElementById('providerOpenSelect').value === 'open';
+        item.hours = document.getElementById('providerHoursInput').value.trim() || 'غير محدد';
+        item.note = document.getElementById('providerNoteInput').value.trim();
         saveData();
 
-        const gasText = agent.gasAvailable ? 'متوفر غاز' : 'غير متوفر';
-        const shopText = agent.shopOpen ? 'المحل مفتوح' : 'المحل مغلق';
-        const msg = gasText + ' • ' + shopText + ' - ' + agent.hours;
-        showInAppAlert(agent.name, msg);
-        sendDeviceNotification(agent.name, msg);
-        alert('تم تحديث حالة المحل ومزامنتها للجميع');
+        const availText = item.gasAvailable ? meta.availOn : meta.availOff;
+        const openText = item.shopOpen ? meta.openOn : meta.openOff;
+        const msg = availText + ' • ' + openText + ' - ' + item.hours;
+        showInAppAlert(item.name, msg);
+        sendDeviceNotification(item.name, msg);
+        alert('تم تحديث الحالة ومزامنتها للجميع');
       });
 
-      document.getElementById('btnChangeAgentPass').addEventListener('click', function () {
-        const agent = appData.gasAgents.find(a => a.id === loggedAgentId);
-        if (!agent) return;
-        const newP = document.getElementById('agentNewPass').value.trim();
+      document.getElementById('btnChangeProviderPass').addEventListener('click', function () {
+        if (!loggedProvider) return;
+        const item = (appData[loggedProvider.category] || []).find(a => a.id === loggedProvider.id);
+        if (!item) return;
+        const newP = document.getElementById('providerNewPass').value.trim();
         if (newP.length < 4) return alert('يجب أن تتكون كلمة السر من 4 خانات على الأقل');
-        agent.password = newP;
-        document.getElementById('agentNewPass').value = '';
+        item.password = newP;
+        document.getElementById('providerNewPass').value = '';
         saveData();
-        alert('تم تغيير كلمة سر المعتمد بنجاح');
+        alert('تم تغيير كلمة السر بنجاح');
       });
 
-      document.getElementById('admin-agents-list').addEventListener('click', function (e) {
-        const btn = e.target.closest('[data-save-agent-admin]');
+      document.getElementById('admin-providers-list').addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-save-provider-admin]');
         if (!btn) return;
-        const id = Number(btn.dataset.saveAgentAdmin);
-        const agent = appData.gasAgents.find(a => a.id === id);
-        if (!agent) return;
-        const newName = document.getElementById('adm-ag-name-' + id).value.trim();
-        const newPass = document.getElementById('adm-ag-pass-' + id).value.trim();
+        const [cat, rawId] = btn.dataset.saveProviderAdmin.split(':');
+        const id = Number(rawId);
+        const item = (appData[cat] || []).find(a => a.id === id);
+        if (!item) return;
+        const newName = document.getElementById('adm-pr-name-' + cat + '-' + id).value.trim();
+        const newPass = document.getElementById('adm-pr-pass-' + cat + '-' + id).value.trim();
         if (!newName || newPass.length < 4) return alert('تأكد من الاسم وكلمة السر (4 خانات على الأقل)');
-        agent.name = newName;
-        agent.password = newPass;
+        item.name = newName;
+        item.password = newPass;
         saveData();
-        alert('تم تحديث بيانات المعتمد ومزامنتها');
+        alert('تم تحديث بيانات الحساب ومزامنتها');
       });
 
       document.getElementById('btnUnlockAdmin').addEventListener('click', function () {
@@ -1040,6 +1323,7 @@
         if (pass === appData.adminPassword) {
           document.getElementById('admin-login-box').style.display = 'none';
           document.getElementById('admin-panel').style.display = 'block';
+          loadAnalyticsStats();
         } else {
           alert('رمز الإدارة غير صحيح');
         }
@@ -1174,18 +1458,22 @@
       });
 
       renderAll();
+      recordDailyVisit();
       syncFromFirebase();
       startRealtimeStream();
 
       document.addEventListener('visibilitychange', function () {
         if (!document.hidden) {
+          recordDailyVisit();
           syncFromFirebase();
           startRealtimeStream();
         }
       });
-      window.addEventListener('focus', syncFromFirebase);
+      window.addEventListener('focus', function () {
+        recordDailyVisit();
+        syncFromFirebase();
+      });
     })();
   </script>
-  <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "5b09f0f35ec643e2874eb0d272f8f845"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>
