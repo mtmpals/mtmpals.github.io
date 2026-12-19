@@ -19,6 +19,7 @@
   <script>
     window.ONESIGNAL_APP_ID = "cec8ae34-60fa-4ff6-a353-f6e2d715d7cb";
     window.OneSignalDeferred = window.OneSignalDeferred || [];
+    window.PUSH_NOTIFICATIONS_PAUSED = false;
 
     OneSignalDeferred.push(async function(OneSignal) {
       try {
@@ -31,21 +32,9 @@
           notifyButton: { enable: false },
           allowLocalhostAsSecureOrigin: true
         });
-
-        console.log("OneSignal initialized successfully");
-
-        if (OneSignal.User && OneSignal.User.PushSubscription) {
-          console.log("Push subscription ID:", OneSignal.User.PushSubscription.id);
-          console.log("Push opted in:", OneSignal.User.PushSubscription.optedIn);
-        }
       } catch (err) {
         const msg = err && err.message ? err.message : String(err);
-        console.error("OneSignal error:", msg);
-
-        if (msg.includes("404") && msg.includes("OneSignalSDKWorker.js")) {
-          return;
-        }
-
+        if (msg.includes("404") && msg.includes("OneSignalSDKWorker.js")) return;
         const banner = document.getElementById("errorBanner");
         if (banner) {
           banner.style.display = "block";
@@ -114,20 +103,10 @@
     .container { max-width: 480px; margin: 0 auto; padding: 18px 16px; }
     .error-banner { display: none; background: #7f1d1d; color: #fee2e2; border: 1px solid #fca5a5; padding: 10px 12px; border-radius: 12px; margin-bottom: 12px; font-size: 13px; }
     .live-toast {
-      position: fixed;
-      top: 14px;
-      left: 50%;
-      transform: translateX(-50%) translateY(-140%);
-      width: calc(100% - 24px);
-      max-width: 456px;
-      background: #133b30;
-      border: 1px solid var(--gold);
-      color: #fff;
-      border-radius: 16px;
-      padding: 12px 14px;
-      z-index: 999;
-      box-shadow: 0 10px 28px rgba(0,0,0,0.45);
-      transition: transform 0.28s ease;
+      position: fixed; top: 14px; left: 50%; transform: translateX(-50%) translateY(-140%);
+      width: calc(100% - 24px); max-width: 456px; background: #133b30; border: 1px solid var(--gold);
+      color: #fff; border-radius: 16px; padding: 12px 14px; z-index: 999;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.45); transition: transform 0.28s ease;
     }
     .live-toast.show { transform: translateX(-50%) translateY(0); }
     .live-toast strong { display: block; color: var(--gold-light); font-size: 14px; margin-bottom: 2px; }
@@ -145,10 +124,17 @@
     .section-header { display: flex; justify-content: space-between; align-items: center; margin: 18px 0 10px; gap: 8px; }
     .section-title { font-size: 16px; font-weight: 700; border-right: 3px solid var(--gold); padding-right: 10px; }
     .see-all { color: var(--gold); font-size: 13px; cursor: pointer; }
+
     .card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 18px; padding: 14px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; }
+    .card.duty-card {
+      border-color: rgba(251, 146, 60, 0.72);
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(255, 255, 255, 0.05));
+      box-shadow: 0 0 0 1px rgba(251, 146, 60, 0.15) inset;
+    }
     .card.unread { border-color: rgba(212, 185, 130, 0.65); background: rgba(212, 185, 130, 0.08); }
     .card-right { display: flex; align-items: center; gap: 12px; width: 100%; }
     .icon-box { width: 44px; height: 44px; border-radius: 13px; background: rgba(255, 255, 255, 0.08); display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+    .duty-card .icon-box { background: rgba(251, 146, 60, 0.22); border: 1px solid rgba(251, 146, 60, 0.5); }
     .card-info { flex: 1; }
     .card-info h4 { font-size: 15px; font-weight: 700; margin-bottom: 5px; display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
     .card-info p { font-size: 12.5px; color: var(--text-muted); line-height: 1.45; }
@@ -160,15 +146,33 @@
     .gas-closed { background: rgba(231, 76, 60, 0.16); border: 1px solid #e74c3c; color: #fca5a5; }
     .shop-open { background: rgba(56, 189, 248, 0.16); border: 1px solid #38bdf8; color: #bae6fd; }
     .shop-closed { background: rgba(148, 163, 184, 0.16); border: 1px solid #94a3b8; color: #cbd5e1; }
+    .duty-badge { background: rgba(251, 146, 60, 0.24); border: 1px solid #fb923c; color: #fed7aa; }
     .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
     .dot-green { background: #2ecc71; box-shadow: 0 0 8px #2ecc71; }
     .dot-red { background: #e74c3c; }
     .dot-blue { background: #38bdf8; box-shadow: 0 0 6px #38bdf8; }
     .dot-gray { background: #94a3b8; }
+    .dot-orange { background: #fb923c; box-shadow: 0 0 7px #fb923c; }
 
     .toggle-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
     .toggle-box { background: rgba(0,0,0,0.28); border: 1px solid var(--card-border); border-radius: 12px; padding: 10px; }
     .toggle-box label { display: block; font-size: 12.5px; color: var(--gold-light); margin-bottom: 6px; font-weight: 700; }
+
+    .days-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .day-chip {
+      background: rgba(0,0,0,0.3); border: 1px solid var(--card-border); color: var(--text-muted);
+      border-radius: 10px; padding: 7px 4px; font-size: 12px; font-weight: 700; text-align: center; cursor: pointer;
+    }
+    .day-chip.active { background: rgba(39, 174, 96, 0.24); border-color: #2ecc71; color: #bbf7d0; }
+
+    .month-days-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 8px; }
+    .month-day-btn {
+      background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.12); color: #e2efe9;
+      border-radius: 8px; padding: 7px 0; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .month-day-btn.duty-selected {
+      background: rgba(251, 146, 60, 0.28); border-color: #fb923c; color: #fed7aa;
+    }
 
     .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
     .stat-card { background: rgba(0,0,0,0.28); border: 1px solid var(--card-border); border-radius: 14px; padding: 12px; text-align: center; }
@@ -237,44 +241,27 @@
         <div class="hero-sub">حماة &bull; بوابة الخدمات والتواصل الاجتماعي</div>
       </div>
 
-      <div class="section-header">
-        <div class="section-title">معتمدو الغاز في الحي</div>
-        <div class="see-all" data-tab="services">التفاصيل &larr;</div>
-      </div>
+      <div class="section-header"><div class="section-title">معتمدو الغاز في الحي</div><div class="see-all" data-tab="services">التفاصيل &larr;</div></div>
       <div id="home-gas-agents"></div>
 
-      <div class="section-header">
-        <div class="section-title">الصيدليات</div>
-        <div class="see-all" data-tab="services">الكل &larr;</div>
-      </div>
+      <div class="section-header"><div class="section-title">الصيدليات</div><div class="see-all" data-tab="services">الكل &larr;</div></div>
       <div id="home-pharmacies"></div>
 
-      <div class="section-header">
-        <div class="section-title">عيادات الأطباء</div>
-        <div class="see-all" data-tab="services">الكل &larr;</div>
-      </div>
+      <div class="section-header"><div class="section-title">عيادات الأطباء</div><div class="see-all" data-tab="services">الكل &larr;</div></div>
       <div id="home-clinics"></div>
 
-      <div class="section-header">
-        <div class="section-title">توزيع المازوت</div>
-        <div class="see-all" data-tab="services">الكل &larr;</div>
-      </div>
+      <div class="section-header"><div class="section-title">توزيع المازوت</div><div class="see-all" data-tab="services">الكل &larr;</div></div>
       <div class="card" data-tab="services" style="cursor:pointer;">
         <div class="card-right">
           <div class="icon-box">&#9981;</div>
-          <div class="card-info">
-            <h4>توزيع المازوت</h4>
-            <p id="home-fuel-desc"></p>
-          </div>
+          <div class="card-info"><h4>توزيع المازوت</h4><p id="home-fuel-desc"></p></div>
         </div>
       </div>
     </div>
 
     <!-- ================= الخدمات ================= -->
     <div id="page-services" class="page">
-      <div class="section-header" style="margin-top:0;">
-        <div class="section-title">الطوارئ</div>
-      </div>
+      <div class="section-header" style="margin-top:0;"><div class="section-title">الطوارئ</div></div>
       <div class="emergency-grid">
         <a href="tel:113" class="em-box"><span>&#128658;</span><div>الإطفاء</div><span class="em-num">113</span></a>
         <a href="tel:112" class="em-box"><span>&#128737;</span><div>الشرطة</div><span class="em-num">112</span></a>
@@ -317,7 +304,7 @@
       <div id="complaints-list"></div>
     </div>
 
-    <!-- ================= حسابي (منظم للوصول السريع) ================= -->
+    <!-- ================= حسابي ================= -->
     <div id="page-account" class="page">
       <div class="section-header" style="margin-top:0;"><div class="section-title">حسابي والوصول السريع</div></div>
 
@@ -331,18 +318,9 @@
       <div id="acctab-resident" class="account-subpage active">
         <div class="hero-card">
           <div id="accountSummary" class="status-box" style="display:none;"></div>
-          <div class="form-group">
-            <label>الاسم الكامل</label>
-            <input type="text" id="regName" placeholder="مثال: محمد طه محمد" />
-          </div>
-          <div class="form-group">
-            <label>رقم الموبايل</label>
-            <input type="tel" id="regPhone" placeholder="09xxxxxxxx" />
-          </div>
-          <div class="form-group">
-            <label>القطاع / الشارع داخل المخيم</label>
-            <input type="text" id="regSector" placeholder="مثال: الشارع الثاني - قرب المسجد" />
-          </div>
+          <div class="form-group"><label>الاسم الكامل</label><input type="text" id="regName" placeholder="مثال: محمد طه محمد" /></div>
+          <div class="form-group"><label>رقم الموبايل</label><input type="tel" id="regPhone" placeholder="09xxxxxxxx" /></div>
+          <div class="form-group"><label>القطاع / الشارع داخل المخيم</label><input type="text" id="regSector" placeholder="مثال: الشارع الثاني - قرب المسجد" /></div>
           <button class="btn" id="btnRegister">حفظ / تسجيل الحساب</button>
 
           <hr style="border-color:var(--card-border); margin:14px 0;" />
@@ -353,7 +331,7 @@
         </div>
       </div>
 
-      <!-- تبويب حسابات مقدمي الخدمة (غاز / صيدليات / عيادات) -->
+      <!-- تبويب حسابات مقدمي الخدمة -->
       <div id="acctab-providers" class="account-subpage">
         <div id="provider-login-box" class="hero-card">
           <div class="form-group">
@@ -364,14 +342,8 @@
               <option value="clinics">عيادات الأطباء</option>
             </select>
           </div>
-          <div class="form-group">
-            <label>اختر الحساب</label>
-            <select id="providerItemSelect"></select>
-          </div>
-          <div class="form-group">
-            <label>كلمة السر</label>
-            <input type="password" id="providerPassInput" placeholder="أدخل كلمة السر الخاصة بحسابك" />
-          </div>
+          <div class="form-group"><label>اختر الحساب</label><select id="providerItemSelect"></select></div>
+          <div class="form-group"><label>كلمة السر</label><input type="password" id="providerPassInput" placeholder="أدخل كلمة السر الخاصة بحسابك" /></div>
           <button class="btn" id="btnProviderLogin">دخول إلى حسابي</button>
         </div>
 
@@ -390,9 +362,9 @@
               </select>
             </div>
             <div class="toggle-box">
-              <label id="providerOpenModeLabel" for="providerOpenModeSelect">تشغيل (مفتوح / مغلق)</label>
+              <label for="providerOpenModeSelect">تشغيل (مفتوح / مغلق)</label>
               <select id="providerOpenModeSelect">
-                <option value="auto">تلقائي حسب المواعيد</option>
+                <option value="auto">تلقائي حسب الجدول</option>
                 <option value="manual">يدوي (ثابت)</option>
               </select>
             </div>
@@ -407,33 +379,50 @@
           </div>
 
           <div class="toggle-grid">
-            <div class="toggle-box">
-              <label for="providerOpenTime">وقت الفتح</label>
-              <input type="time" id="providerOpenTime" />
+            <div class="toggle-box"><label for="providerOpenTime">فتح الأيام العادية</label><input type="time" id="providerOpenTime" /></div>
+            <div class="toggle-box"><label for="providerCloseTime">إغلاق الأيام العادية</label><input type="time" id="providerCloseTime" /></div>
+          </div>
+
+          <div class="form-group">
+            <label>جدول أيام الدوام والعطلة الأسبوعية</label>
+            <div id="providerWorkDaysGrid" class="days-grid"></div>
+          </div>
+
+          <!-- جدول المناوبات الشهري للصيدليات -->
+          <div id="pharmacyDutyBox" class="complaint-item" style="display:none; border-color:rgba(251,146,60,0.65); background:rgba(251,146,60,0.08);">
+            <h4 style="color:#fed7aa; font-size:13.5px; margin-bottom:8px;">&#128197; جدول المناوبات الشهري للصيدلية</h4>
+            <div class="form-group" style="margin-bottom:8px;">
+              <label for="dutyMonthInput">اختر الشهر</label>
+              <input type="month" id="dutyMonthInput" />
             </div>
-            <div class="toggle-box">
-              <label for="providerCloseTime">وقت الإغلاق</label>
-              <input type="time" id="providerCloseTime" />
+            <div id="dutyMonthDaysGrid" class="month-days-grid"></div>
+            <small style="display:block; color:#fed7aa; font-size:11.5px; margin:6px 0 10px;">اضغط على أيام المناوبة في الشهر لتحديدها أو إلغائها.</small>
+
+            <div class="toggle-grid" style="margin-bottom:8px;">
+              <div class="toggle-box"><label for="dutyStartInput">بداية المناوبة</label><input type="time" id="dutyStartInput" /></div>
+              <div class="toggle-box"><label for="dutyEndInput">نهاية المناوبة</label><input type="time" id="dutyEndInput" /></div>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="dutyNoteInput">ملاحظة المناوبة (اختياري)</label>
+              <input type="text" id="dutyNoteInput" placeholder="مثال: مناوبة ليلية شاملة" />
             </div>
           </div>
 
           <div class="form-group">
             <label>وصف إضافي لأوقات الدوام (اختياري)</label>
-            <input type="text" id="providerHoursInput" placeholder="مثال: عدا الجمعة • التوزيع حسب الدور" />
+            <input type="text" id="providerHoursInput" placeholder="مثال: التوزيع حسب الدور" />
           </div>
 
           <div class="form-group">
             <label>العنوان / التخصص / ملاحظة للسكان</label>
-            <input type="text" id="providerNoteInput" placeholder="مثال: الشارع الرئيسي - إحضار البطاقة" />
+            <input type="text" id="providerNoteInput" placeholder="مثال: الشارع الرئيسي" />
           </div>
 
           <button class="btn" id="btnSaveProviderSettings">حفظ وتحديث الحالة للجميع</button>
 
           <hr style="border-color:var(--card-border); margin:16px 0;" />
           <h4 style="color:var(--gold-light); font-size:13.5px; margin-bottom:8px;">تغيير كلمة السر الخاصة بحسابي</h4>
-          <div class="form-group">
-            <input type="password" id="providerNewPass" placeholder="كلمة السر الجديدة (4 خانات على الأقل)" />
-          </div>
+          <div class="form-group"><input type="password" id="providerNewPass" placeholder="كلمة السر الجديدة (4 خانات على الأقل)" /></div>
           <button class="btn btn-outline" id="btnChangeProviderPass">تحديث كلمة السر</button>
         </div>
       </div>
@@ -479,28 +468,14 @@
 
             <div class="complaint-item" style="border-color:rgba(212,185,130,0.45);">
               <h4 id="addProviderTitle" style="color:var(--gold-light); font-size:13.5px; margin-bottom:8px;">إضافة حساب جديد</h4>
-              <div class="form-group" style="margin-bottom:8px;">
-                <input type="text" id="new-pr-name" placeholder="الاسم (مثال: صيدلية النور أو عيادة القلب)" />
-              </div>
+              <div class="form-group" style="margin-bottom:8px;"><input type="text" id="new-pr-name" placeholder="الاسم (مثال: صيدلية النور أو عيادة القلب)" /></div>
               <div class="toggle-grid" style="margin-bottom:8px;">
-                <div class="toggle-box">
-                  <label for="new-pr-open-time">وقت الفتح</label>
-                  <input type="time" id="new-pr-open-time" value="09:00" />
-                </div>
-                <div class="toggle-box">
-                  <label for="new-pr-close-time">وقت الإغلاق</label>
-                  <input type="time" id="new-pr-close-time" value="17:00" />
-                </div>
+                <div class="toggle-box"><label for="new-pr-open-time">وقت الفتح</label><input type="time" id="new-pr-open-time" value="09:00" /></div>
+                <div class="toggle-box"><label for="new-pr-close-time">وقت الإغلاق</label><input type="time" id="new-pr-close-time" value="17:00" /></div>
               </div>
-              <div class="form-group" style="margin-bottom:8px;">
-                <input type="text" id="new-pr-hours" placeholder="وصف إضافي للدوام (اختياري)" />
-              </div>
-              <div class="form-group" style="margin-bottom:8px;">
-                <input type="text" id="new-pr-note" placeholder="العنوان أو التخصص أو ملاحظة (اختياري)" />
-              </div>
-              <div class="form-group" style="margin-bottom:8px;">
-                <input type="password" id="new-pr-pass" placeholder="كلمة سر الحساب (4 خانات على الأقل)" />
-              </div>
+              <div class="form-group" style="margin-bottom:8px;"><input type="text" id="new-pr-hours" placeholder="وصف إضافي للدوام (اختياري)" /></div>
+              <div class="form-group" style="margin-bottom:8px;"><input type="text" id="new-pr-note" placeholder="العنوان أو التخصص أو ملاحظة (اختياري)" /></div>
+              <div class="form-group" style="margin-bottom:8px;"><input type="password" id="new-pr-pass" placeholder="كلمة سر الحساب (4 خانات على الأقل)" /></div>
               <button class="btn btn-success" id="btnAddProvider">إضافة الحساب</button>
             </div>
 
@@ -512,7 +487,6 @@
             <div class="form-group"><input type="text" id="new-ann-title" placeholder="عنوان الخبر" /></div>
             <div class="form-group"><textarea id="new-ann-body" rows="2" placeholder="نص الخبر"></textarea></div>
             <button class="btn" id="btnAddAnn">نشر الخبر وإرسال الإشعار</button>
-
             <hr style="border-color:var(--card-border); margin:16px 0;" />
             <h4 style="color:var(--gold-light); font-size:14px; margin-bottom:8px;">الأخبار المنشورة (تعديل / حذف)</h4>
             <div id="admin-announcements-list"></div>
@@ -573,100 +547,152 @@
         try { localStorage.setItem(key, val); } catch (e) { memoryStore[key] = val; }
       }
 
+      const WEEKDAYS = [
+        { day: 6, label: 'السبت' },
+        { day: 0, label: 'الأحد' },
+        { day: 1, label: 'الإثنين' },
+        { day: 2, label: 'الثلاثاء' },
+        { day: 3, label: 'الأربعاء' },
+        { day: 4, label: 'الخميس' },
+        { day: 5, label: 'الجمعة' }
+      ];
+
       const CATEGORY_META = {
         gasAgents: {
-          label: 'معتمدو الغاز',
-          singular: 'معتمد غاز',
-          icon: '&#128293;',
-          availLabel: 'توفر الغاز',
-          availOn: 'متوفر غاز',
-          availOff: 'غير متوفر',
-          openLabel: 'حالة المحل',
-          openOn: 'مفتوح الآن',
-          openOff: 'مغلق'
+          label: 'معتمدو الغاز', singular: 'معتمد غاز', icon: '&#128293;',
+          availLabel: 'توفر الغاز', availOn: 'متوفر غاز', availOff: 'غير متوفر',
+          openLabel: 'حالة المحل', openOn: 'مفتوح الآن', openOff: 'مغلق'
         },
         pharmacies: {
-          label: 'الصيدليات',
-          singular: 'صيدلية',
-          icon: '&#128138;',
-          availLabel: 'توفر الأدوية',
-          availOn: 'متوفرة أدوية',
-          availOff: 'نقص أدوية',
-          openLabel: 'حالة الصيدلية',
-          openOn: 'مفتوحة الآن',
-          openOff: 'مغلقة'
+          label: 'الصيدليات', singular: 'صيدلية', icon: '&#128138;',
+          availLabel: 'توفر الأدوية', availOn: 'متوفرة أدوية', availOff: 'نقص أدوية',
+          openLabel: 'حالة الصيدلية', openOn: 'مفتوحة الآن', openOff: 'مغلقة'
         },
         clinics: {
-          label: 'عيادات الأطباء',
-          singular: 'عيادة طبيب',
-          icon: '&#129658;',
-          availLabel: 'استقبال المرضى',
-          availOn: 'يستقبل مرضى',
-          availOff: 'متوقف حالياً',
-          openLabel: 'حالة العيادة',
-          openOn: 'مفتوحة الآن',
-          openOff: 'مغلقة'
+          label: 'عيادات الأطباء', singular: 'عيادة طبيب', icon: '&#129658;',
+          availLabel: 'استقبال المرضى', availOn: 'يستقبل مرضى', availOff: 'متوقف حالياً',
+          openLabel: 'حالة العيادة', openOn: 'مفتوحة الآن', openOff: 'مغلقة'
         }
       };
+
+      function getCurrentMonthKey(d = new Date()) {
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+      }
+
+      function getDateKey(d = new Date()) {
+        return getCurrentMonthKey(d) + '-' + String(d.getDate()).padStart(2, '0');
+      }
 
       function parseMinutes(hhmm) {
         if (!hhmm || typeof hhmm !== 'string') return null;
         const parts = hhmm.split(':');
         if (parts.length < 2) return null;
-        const h = Number(parts[0]);
-        const m = Number(parts[1]);
+        const h = Number(parts[0]), m = Number(parts[1]);
         if (Number.isNaN(h) || Number.isNaN(m) || h < 0 || h > 23 || m < 0 || m > 59) return null;
         return h * 60 + m;
       }
 
-      function isProviderOpenNow(item) {
-        if (item.openMode === 'manual') {
-          return Boolean(item.shopOpen);
-        }
-        const openMin = parseMinutes(item.openTime);
-        const closeMin = parseMinutes(item.closeTime);
-        if (openMin === null || closeMin === null) {
-          return Boolean(item.shopOpen);
-        }
-        const now = new Date();
-        const nowMin = now.getHours() * 60 + now.getMinutes();
-        if (openMin === closeMin) return true;
-        if (openMin < closeMin) {
-          return nowMin >= openMin && nowMin < closeMin;
-        }
-        // دوام عابر لمنتصف الليل (مثال 20:00 إلى 02:00)
-        return nowMin >= openMin || nowMin < closeMin;
+      function isWithinWindow(nowMin, startStr, endStr) {
+        const s = parseMinutes(startStr), e = parseMinutes(endStr);
+        if (s === null || e === null) return false;
+        if (s === e) return true;
+        if (s < e) return nowMin >= s && nowMin < e;
+        return nowMin >= s || nowMin < e;
       }
 
-      function formatHoursSummary(item) {
-        const range = (item.openTime && item.closeTime)
-          ? (item.openTime + ' - ' + item.closeTime)
-          : '';
-        const modeTag = item.openMode === 'manual' ? 'يدوي' : 'تلقائي';
+      function getDutyInfoForDate(item, dateObj = new Date()) {
+        const duty = item.dutySchedule;
+        if (!duty || !duty.month || !Array.isArray(duty.days)) return null;
+        const monthKey = getCurrentMonthKey(dateObj);
+        if (duty.month !== monthKey) return null;
+        const dayNum = dateObj.getDate();
+        if (!duty.days.includes(dayNum)) return null;
+        return duty;
+      }
+
+      function getActiveDutyNow(item, categoryKey) {
+        if (categoryKey !== 'pharmacies') return null;
+        const now = new Date();
+        const nowMin = now.getHours() * 60 + now.getMinutes();
+
+        const todayDuty = getDutyInfoForDate(item, now);
+        if (todayDuty && isWithinWindow(nowMin, todayDuty.start, todayDuty.end)) {
+          return { ...todayDuty, isToday: true };
+        }
+
+        const yesterday = new Date(now);
+        yesterday.setDate(yesterday.getDate() - 1);
+        const yDuty = getDutyInfoForDate(item, yesterday);
+        if (yDuty) {
+          const s = parseMinutes(yDuty.start), e = parseMinutes(yDuty.end);
+          if (s !== null && e !== null && s > e && nowMin < e) {
+            return { ...yDuty, isToday: false };
+          }
+        }
+        return null;
+      }
+
+      function isProviderOpenNow(item, categoryKey) {
+        if (item.openMode === 'manual') return Boolean(item.shopOpen);
+        if (getActiveDutyNow(item, categoryKey)) return true;
+
+        const now = new Date();
+        const workDays = Array.isArray(item.workDays) ? item.workDays : [6, 0, 1, 2, 3, 4];
+        if (!workDays.includes(now.getDay())) return false;
+
+        const nowMin = now.getHours() * 60 + now.getMinutes();
+        return isWithinWindow(nowMin, item.openTime, item.closeTime);
+      }
+
+      function formatWorkDaysLabel(workDays) {
+        const arr = Array.isArray(workDays) ? workDays : [];
+        if (arr.length === 7) return 'كل الأيام';
+        if (arr.length === 0) return 'عطلة دائمة';
+        return WEEKDAYS.filter(w => arr.includes(w.day)).map(w => w.label).join('، ');
+      }
+
+      function formatProviderScheduleText(item, categoryKey) {
         const parts = [];
-        if (range) parts.push(range);
+        if (item.openTime && item.closeTime) parts.push('عادي: ' + item.openTime + ' - ' + item.closeTime);
+        parts.push('الدوام: ' + formatWorkDaysLabel(item.workDays));
+        if (categoryKey === 'pharmacies' && item.dutySchedule && item.dutySchedule.days && item.dutySchedule.days.length) {
+          const ds = item.dutySchedule;
+          const todayDuty = getDutyInfoForDate(item, new Date());
+          if (todayDuty) {
+            parts.push('مناوبة اليوم (' + ds.start + ' - ' + ds.end + ')' + (ds.note ? ' • ' + ds.note : ''));
+          } else {
+            parts.push('مناوبات ' + ds.month + ': أيام [' + ds.days.join(',') + '] (' + ds.start + '-' + ds.end + ')');
+          }
+        }
         if (item.hours) parts.push(item.hours);
-        parts.push('(' + modeTag + ')');
-        return parts.join(' • ');
+        return parts.join(' | ');
       }
 
       const defaultData = {
         adminPassword: '1234',
         user: null,
         gasAgents: [
-          { id: 1, name: 'المعتمد الأول', gasAvailable: true, shopOpen: true, openMode: 'auto', openTime: '13:00', closeTime: '17:00', hours: 'التوزيع حسب الدور', note: 'الشارع الرئيسي', password: '' },
-          { id: 2, name: 'المعتمد الثاني', gasAvailable: false, shopOpen: false, openMode: 'auto', openTime: '10:00', closeTime: '14:00', hours: 'قرب المسجد الكبير', note: 'لا يتوفر غاز حالياً', password: '' },
-          { id: 3, name: 'المعتمد الثالث', gasAvailable: true, shopOpen: true, openMode: 'auto', openTime: '09:00', closeTime: '16:00', hours: 'إحضار البطاقة الذكية', note: 'القطاع الجنوبي', password: '' }
+          { id: 1, name: 'المعتمد الأول', gasAvailable: true, shopOpen: true, openMode: 'auto', openTime: '13:00', closeTime: '17:00', workDays: [6,0,1,2,3,4], hours: 'التوزيع حسب الدور', note: 'الشارع الرئيسي', password: '' },
+          { id: 2, name: 'المعتمد الثاني', gasAvailable: false, shopOpen: false, openMode: 'auto', openTime: '10:00', closeTime: '14:00', workDays: [6,0,1,2,3,4], hours: 'قرب المسجد الكبير', note: 'لا يتوفر غاز حالياً', password: '' },
+          { id: 3, name: 'المعتمد الثالث', gasAvailable: true, shopOpen: true, openMode: 'auto', openTime: '09:00', closeTime: '16:00', workDays: [6,0,1,2,3,4,5], hours: 'إحضار البطاقة الذكية', note: 'القطاع الجنوبي', password: '' }
         ],
         pharmacies: [
-          { id: 1, name: 'صيدلية العائدين', gasAvailable: true, shopOpen: true, openMode: 'auto', openTime: '09:00', closeTime: '21:00', hours: 'أدوية عامة وإسعافات', note: 'الشارع الرئيسي', password: '' },
-          { id: 2, name: 'صيدلية الشفاء', gasAvailable: true, shopOpen: false, openMode: 'auto', openTime: '16:00', closeTime: '22:00', hours: 'قرب المسجد الكبير', note: '', password: '' },
-          { id: 3, name: 'صيدلية المناوبة', gasAvailable: false, shopOpen: true, openMode: 'manual', openTime: '20:00', closeTime: '08:00', hours: 'للحالات الطارئة', note: 'القطاع الجنوبي', password: '' }
+          {
+            id: 1, name: 'صيدلية العائدين', gasAvailable: true, shopOpen: true, openMode: 'auto',
+            openTime: '09:00', closeTime: '21:00', workDays: [6,0,1,2,3,4],
+            dutySchedule: { month: getCurrentMonthKey(), days: [19, 25], start: '21:00', end: '07:00', note: 'مناوبة ليلية' },
+            hours: 'أدوية عامة وإسعافات', note: 'الشارع الرئيسي', password: ''
+          },
+          {
+            id: 2, name: 'صيدلية الشفاء', gasAvailable: true, shopOpen: false, openMode: 'auto',
+            openTime: '16:00', closeTime: '22:00', workDays: [6,0,1,2,3,4,5],
+            dutySchedule: { month: getCurrentMonthKey(), days: [20, 27], start: '00:00', end: '23:59', note: 'مناوبة كاملة' },
+            hours: 'قرب المسجد الكبير', note: '', password: ''
+          }
         ],
         clinics: [
-          { id: 1, name: 'عيادة الطب العام', gasAvailable: true, shopOpen: true, openMode: 'auto', openTime: '10:00', closeTime: '15:00', hours: 'معاينات عامة', note: 'الشارع الرئيسي', password: '' },
-          { id: 2, name: 'عيادة الأطفال', gasAvailable: true, shopOpen: false, openMode: 'auto', openTime: '11:00', closeTime: '16:00', hours: 'القطاع الأوسط', note: '', password: '' },
-          { id: 3, name: 'عيادة الأسنان', gasAvailable: false, shopOpen: false, openMode: 'manual', openTime: '09:00', closeTime: '13:00', hours: 'قرب المركز الصحي', note: '', password: '' }
+          { id: 1, name: 'عيادة الطب العام', gasAvailable: true, shopOpen: true, openMode: 'auto', openTime: '10:00', closeTime: '15:00', workDays: [6,0,1,2,3,4], hours: 'معاينات عامة', note: 'الشارع الرئيسي', password: '' },
+          { id: 2, name: 'عيادة الأطفال', gasAvailable: true, shopOpen: false, openMode: 'auto', openTime: '11:00', closeTime: '16:00', workDays: [0,1,2,3,4], hours: 'القطاع الأوسط', note: '', password: '' }
         ],
         fuel: 'توزيع الدفعة الحالية • راجع قائمة المستفيدين لدى لجنة الحي',
         elec: 'الجاية: الساعة 2:30 • حسب برنامج التقنين',
@@ -698,10 +724,7 @@
       function getDateKeyOffset(offsetDays) {
         const d = new Date();
         d.setDate(d.getDate() - offsetDays);
-        const y = d.getFullYear();
-        const m = String(d.getMonth() + 1).padStart(2, '0');
-        const day = String(d.getDate()).padStart(2, '0');
-        return y + '-' + m + '-' + day;
+        return getDateKey(d);
       }
 
       async function recordDailyVisit() {
@@ -711,11 +734,7 @@
         const vid = getVisitorId();
         try {
           const url = DB_BASE + '/analytics/daily/' + todayKey + '/' + vid + '.json';
-          const res = await fetch(url, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(true)
-          });
+          const res = await fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(true) });
           if (res.ok) writeStore(sentKey, '1');
         } catch (e) {}
       }
@@ -727,31 +746,19 @@
           if (!res.ok) throw new Error('HTTP ' + res.status);
           const daily = await res.json();
           if (!daily || typeof daily !== 'object') {
-            document.getElementById('statToday').textContent = '0';
-            document.getElementById('statWeek').textContent = '0';
-            document.getElementById('statMonth').textContent = '0';
-            document.getElementById('statTotal').textContent = '0';
+            ['statToday','statWeek','statMonth','statTotal'].forEach(id => document.getElementById(id).textContent = '0');
             if (statusEl) statusEl.textContent = 'لا توجد بيانات زيارات بعد.';
             return;
           }
-
           const todayKey = getDateKeyOffset(0);
-          const weekSet = new Set();
-          const monthSet = new Set();
+          const weekSet = new Set(), monthSet = new Set();
           for (let i = 0; i < 30; i++) {
             const dk = getDateKeyOffset(i);
             if (i < 7) weekSet.add(dk);
             monthSet.add(dk);
           }
-
-          const todayCount = daily[todayKey] && typeof daily[todayKey] === 'object'
-            ? Object.keys(daily[todayKey]).length
-            : 0;
-
-          let weekCount = 0;
-          let monthCount = 0;
-          let totalCount = 0;
-
+          const todayCount = daily[todayKey] && typeof daily[todayKey] === 'object' ? Object.keys(daily[todayKey]).length : 0;
+          let weekCount = 0, monthCount = 0, totalCount = 0;
           Object.keys(daily).forEach(dk => {
             const bucket = daily[dk];
             if (!bucket || typeof bucket !== 'object') return;
@@ -760,7 +767,6 @@
             if (weekSet.has(dk)) weekCount += c;
             if (monthSet.has(dk)) monthCount += c;
           });
-
           document.getElementById('statToday').textContent = String(todayCount);
           document.getElementById('statWeek').textContent = String(weekCount);
           document.getElementById('statMonth').textContent = String(monthCount);
@@ -772,40 +778,24 @@
       }
 
       function loadLocalUser() {
-        try {
-          const raw = readStore(USER_KEY);
-          return raw ? JSON.parse(raw) : null;
-        } catch (e) {
-          return null;
-        }
+        try { const raw = readStore(USER_KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
       }
-
       function saveLocalUser(userObj) {
-        try {
-          if (userObj) writeStore(USER_KEY, JSON.stringify(userObj));
-        } catch (e) {}
+        try { if (userObj) writeStore(USER_KEY, JSON.stringify(userObj)); } catch (e) {}
       }
-
       function loadSeenAnnIds() {
-        try {
-          const arr = JSON.parse(readStore(SEEN_ANN_KEY) || '[]');
-          return new Set(Array.isArray(arr) ? arr : []);
-        } catch (e) {
-          return new Set();
-        }
+        try { const arr = JSON.parse(readStore(SEEN_ANN_KEY) || '[]'); return new Set(Array.isArray(arr) ? arr : []); } catch (e) { return new Set(); }
       }
-
       function saveSeenAnnIds(setObj) {
-        try {
-          writeStore(SEEN_ANN_KEY, JSON.stringify(Array.from(setObj)));
-        } catch (e) {}
+        try { writeStore(SEEN_ANN_KEY, JSON.stringify(Array.from(setObj))); } catch (e) {}
       }
 
       function normalizeProviderList(rawList, fallbackList) {
         if (!Array.isArray(rawList)) return fallbackList.map(x => ({ ...x }));
         return rawList.map((item, idx) => {
-          const fb = fallbackList[idx] || fallbackList[0] || { gasAvailable: false, shopOpen: false, openMode: 'auto', openTime: '09:00', closeTime: '17:00', hours: '', note: '', password: '' };
+          const fb = fallbackList[idx] || fallbackList[0] || { gasAvailable: false, shopOpen: false, openMode: 'auto', openTime: '09:00', closeTime: '17:00', workDays: [6,0,1,2,3,4], hours: '', note: '', password: '' };
           const legacyAvailable = typeof item.available === 'boolean' ? item.available : fb.gasAvailable;
+          const ds = item.dutySchedule && typeof item.dutySchedule === 'object' ? item.dutySchedule : null;
           return {
             id: item.id || (Date.now() + idx),
             name: item.name || fb.name || ('حساب #' + (idx + 1)),
@@ -814,6 +804,14 @@
             openMode: item.openMode === 'manual' ? 'manual' : 'auto',
             openTime: item.openTime || fb.openTime || '09:00',
             closeTime: item.closeTime || fb.closeTime || '17:00',
+            workDays: Array.isArray(item.workDays) ? item.workDays : (fb.workDays || [6,0,1,2,3,4]),
+            dutySchedule: ds ? {
+              month: ds.month || getCurrentMonthKey(),
+              days: Array.isArray(ds.days) ? ds.days.map(Number).filter(n => n >= 1 && n <= 31) : [],
+              start: ds.start || '20:00',
+              end: ds.end || '06:00',
+              note: ds.note || ''
+            } : { month: getCurrentMonthKey(), days: [], start: '20:00', end: '06:00', note: '' },
             hours: item.hours || '',
             note: item.note || '',
             password: item.password || ''
@@ -824,14 +822,6 @@
       function normalizeData(source) {
         const base = source && typeof source === 'object' ? source : {};
         const rawComplaints = Array.isArray(base.complaints) ? base.complaints : defaultData.complaints;
-        const complaints = rawComplaints.map(c => ({
-          id: c.id || Date.now(),
-          name: c.name || 'ساكن في الحي',
-          text: c.text || '',
-          reply: c.reply || '',
-          approved: typeof c.approved === 'boolean' ? c.approved : true
-        }));
-
         return {
           adminPassword: base.adminPassword || '1234',
           user: loadLocalUser() || base.user || null,
@@ -842,7 +832,10 @@
           elec: base.elec || defaultData.elec,
           water: base.water || defaultData.water,
           announcements: Array.isArray(base.announcements) ? base.announcements : defaultData.announcements,
-          complaints: complaints,
+          complaints: rawComplaints.map(c => ({
+            id: c.id || Date.now(), name: c.name || 'ساكن في الحي', text: c.text || '', reply: c.reply || '',
+            approved: typeof c.approved === 'boolean' ? c.approved : true
+          })),
           updatedAt: Number(base.updatedAt || 0),
           updatedBy: base.updatedBy || ''
         };
@@ -850,13 +843,15 @@
 
       let appData;
       try {
-        const cached = JSON.parse(readStore('mukhaim_app_v8') || readStore('mukhaim_app_v7') || readStore('camp_state') || 'null');
+        const cached = JSON.parse(readStore('mukhaim_app_v9') || readStore('mukhaim_app_v8') || readStore('camp_state') || 'null');
         appData = normalizeData(cached || defaultData);
       } catch (e) {
         appData = normalizeData(defaultData);
       }
 
       let loggedProvider = null;
+      let draftWorkDays = [6,0,1,2,3,4];
+      let draftDutyDays = [];
       let toastTimer = null;
       let isFirstRemoteSync = true;
       let streamSource = null;
@@ -876,13 +871,10 @@
           gasAgents: appData.gasAgents,
           pharmacies: appData.pharmacies,
           clinics: appData.clinics,
-          fuel: appData.fuel,
-          elec: appData.elec,
-          water: appData.water,
+          fuel: appData.fuel, elec: appData.elec, water: appData.water,
           announcements: appData.announcements,
           complaints: appData.complaints,
-          updatedAt: Date.now(),
-          updatedBy: CLIENT_ID
+          updatedAt: Date.now(), updatedBy: CLIENT_ID
         };
       }
 
@@ -890,35 +882,23 @@
         const syncRemote = options.syncRemote !== false;
         appData.updatedAt = Date.now();
         appData.updatedBy = CLIENT_ID;
-        writeStore('mukhaim_app_v8', JSON.stringify(appData));
+        writeStore('mukhaim_app_v9', JSON.stringify(appData));
         if (appData.user) saveLocalUser(appData.user);
         renderAll();
-        if (syncRemote && typeof saveSharedState === 'function') {
-          saveSharedState(buildSharedPayload());
-        }
+        if (syncRemote && typeof saveSharedState === 'function') saveSharedState(buildSharedPayload());
       }
 
       function applyRemoteSnapshot(remote, notifyOnDiff) {
         if (!remote || typeof remote !== 'object' || !Object.keys(remote).length) return;
         const remoteTs = Number(remote.updatedAt || 0);
-        if (remoteTs && remoteTs < Number(appData.updatedAt || 0) && remote.updatedBy !== CLIENT_ID) {
-          return;
-        }
+        if (remoteTs && remoteTs < Number(appData.updatedAt || 0) && remote.updatedBy !== CLIENT_ID) return;
 
         const prevAnns = appData.announcements || [];
-        const prevProvidersSig = JSON.stringify({
-          g: appData.gasAgents,
-          p: appData.pharmacies,
-          c: appData.clinics
-        });
+        const prevProvidersSig = JSON.stringify({ g: appData.gasAgents, p: appData.pharmacies, c: appData.clinics });
         const prevSrvSig = JSON.stringify({ f: appData.fuel, e: appData.elec, w: appData.water });
 
-        appData = normalizeData({
-          ...appData,
-          ...remote,
-          user: loadLocalUser() || appData.user
-        });
-        writeStore('mukhaim_app_v8', JSON.stringify(appData));
+        appData = normalizeData({ ...appData, ...remote, user: loadLocalUser() || appData.user });
+        writeStore('mukhaim_app_v9', JSON.stringify(appData));
         renderAll();
 
         if (notifyOnDiff && remote.updatedBy && remote.updatedBy !== CLIENT_ID) {
@@ -926,18 +906,12 @@
           const prevIds = new Set(prevAnns.map(a => a.id));
           const newestAnn = (appData.announcements || []).find(a => !prevIds.has(a.id) && !seen.has(a.id));
           if (newestAnn) {
-            seen.add(newestAnn.id);
-            saveSeenAnnIds(seen);
+            seen.add(newestAnn.id); saveSeenAnnIds(seen);
             showInAppAlert('خبر جديد: ' + newestAnn.title, newestAnn.body);
             sendDeviceNotification(newestAnn.title, newestAnn.body);
             return;
           }
-
-          const nextProvidersSig = JSON.stringify({
-            g: appData.gasAgents,
-            p: appData.pharmacies,
-            c: appData.clinics
-          });
+          const nextProvidersSig = JSON.stringify({ g: appData.gasAgents, p: appData.pharmacies, c: appData.clinics });
           const nextSrvSig = JSON.stringify({ f: appData.fuel, e: appData.elec, w: appData.water });
           if (prevProvidersSig !== nextProvidersSig) {
             showInAppAlert('تحديث الخدمات', 'تم تحديث حالة الغاز أو الصيدليات أو العيادات');
@@ -979,70 +953,43 @@
       }
 
       function escapeHtml(str) {
-        return String(str || '')
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;');
+        return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       }
 
       function updateNotifPermissionLabel() {
         const el = document.getElementById('notifPermissionStatus');
-        if (!('Notification' in window)) {
-          el.textContent = 'إشعارات الجهاز غير مدعومة في هذا المتصفح';
-          return;
-        }
-        if (Notification.permission === 'granted') {
-          el.textContent = 'إشعارات الجهاز: مفعّلة';
-        } else if (Notification.permission === 'denied') {
-          el.textContent = 'إشعارات الجهاز: محظورة من إعدادات المتصفح';
-        } else {
-          el.textContent = 'إشعارات الجهاز: غير مفعّلة بعد';
-        }
+        if (!('Notification' in window)) { el.textContent = 'إشعارات الجهاز غير مدعومة في هذا المتصفح'; return; }
+        el.textContent = Notification.permission === 'granted' ? 'إشعارات الجهاز: مفعّلة'
+          : Notification.permission === 'denied' ? 'إشعارات الجهاز: محظورة من إعدادات المتصفح'
+          : 'إشعارات الجهاز: غير مفعّلة بعد';
       }
 
       async function requestDeviceNotificationPermission() {
         try {
-          if (
-            window.OneSignalDeferred &&
-            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(window.ONESIGNAL_APP_ID || '')
-          ) {
+          if (window.OneSignalDeferred && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(window.ONESIGNAL_APP_ID || '')) {
             window.OneSignalDeferred.push(async function(OneSignal) {
               await OneSignal.Notifications.requestPermission();
-              if (OneSignal.User && OneSignal.User.PushSubscription) {
-                await OneSignal.User.PushSubscription.optIn();
-              }
+              if (OneSignal.User && OneSignal.User.PushSubscription) await OneSignal.User.PushSubscription.optIn();
               updateNotifPermissionLabel();
             });
             return;
           }
         } catch (e) {}
-
-        if (!('Notification' in window)) {
-          alert('متصفحك لا يدعم إشعارات الجهاز');
-          return;
-        }
+        if (!('Notification' in window)) return alert('متصفحك لا يدعم إشعارات الجهاز');
         const permission = await Notification.requestPermission();
         updateNotifPermissionLabel();
-        if (permission === 'granted') {
-          sendDeviceNotification('حي مخيم العائدين', 'تم تفعيل إشعارات الجهاز بنجاح');
-        }
+        if (permission === 'granted') sendDeviceNotification('حي مخيم العائدين', 'تم تفعيل إشعارات الجهاز بنجاح');
       }
 
       function sendDeviceNotification(title, body) {
-        if (!('Notification' in window)) return;
-        if (Notification.permission !== 'granted') return;
+        if (window.PUSH_NOTIFICATIONS_PAUSED) return;
+        if (!('Notification' in window) || Notification.permission !== 'granted') return;
         try {
           if (navigator.serviceWorker && navigator.serviceWorker.ready) {
             navigator.serviceWorker.ready.then(reg => {
-              if (reg && reg.showNotification) {
-                reg.showNotification(title, { body, dir: 'rtl', lang: 'ar' });
-              } else {
-                new Notification(title, { body, dir: 'rtl', lang: 'ar' });
-              }
-            }).catch(() => {
-              new Notification(title, { body, dir: 'rtl', lang: 'ar' });
-            });
+              if (reg && reg.showNotification) reg.showNotification(title, { body, dir: 'rtl', lang: 'ar' });
+              else new Notification(title, { body, dir: 'rtl', lang: 'ar' });
+            }).catch(() => new Notification(title, { body, dir: 'rtl', lang: 'ar' }));
           } else {
             new Notification(title, { body, dir: 'rtl', lang: 'ar' });
           }
@@ -1051,7 +998,10 @@
 
       function renderProviderCard(item, categoryKey) {
         const meta = CATEGORY_META[categoryKey];
-        const isOpen = isProviderOpenNow(item);
+        const isOpen = isProviderOpenNow(item, categoryKey);
+        const activeDuty = getActiveDutyNow(item, categoryKey);
+        const todayDuty = categoryKey === 'pharmacies' ? getDutyInfoForDate(item, new Date()) : null;
+        const isDutyHighlight = Boolean(activeDuty || todayDuty);
 
         const availBadge = item.gasAvailable
           ? '<span class="gas-status gas-open"><span class="dot dot-green"></span>' + meta.availOn + '</span>'
@@ -1061,13 +1011,17 @@
           ? '<span class="gas-status shop-open"><span class="dot dot-blue"></span>' + meta.openOn + '</span>'
           : '<span class="gas-status shop-closed"><span class="dot dot-gray"></span>' + meta.openOff + '</span>';
 
+        const dutyBadge = activeDuty
+          ? '<span class="gas-status duty-badge"><span class="dot dot-orange"></span>مناوبة الآن</span>'
+          : (todayDuty ? '<span class="gas-status duty-badge"><span class="dot dot-orange"></span>مناوبة اليوم</span>' : '');
+
         return (
-          '<div class="card">' +
+          '<div class="card ' + (isDutyHighlight ? 'duty-card' : '') + '">' +
             '<div class="card-right">' +
-              '<div class="icon-box">' + meta.icon + '</div>' +
+              '<div class="icon-box">' + (isDutyHighlight ? '&#128680;' : meta.icon) + '</div>' +
               '<div class="card-info">' +
-                '<h4><span>' + escapeHtml(item.name) + '</span><span class="status-badges">' + availBadge + openBadge + '</span></h4>' +
-                '<p style="color:#e2efe9; font-weight:600;">&#128337; ' + escapeHtml(formatHoursSummary(item)) + '</p>' +
+                '<h4><span>' + escapeHtml(item.name) + '</span><span class="status-badges">' + dutyBadge + availBadge + openBadge + '</span></h4>' +
+                '<p style="color:' + (isDutyHighlight ? '#fed7aa' : '#e2efe9') + '; font-weight:600;">&#128337; ' + escapeHtml(formatProviderScheduleText(item, categoryKey)) + '</p>' +
                 (item.note ? '<p>' + escapeHtml(item.note) + '</p>' : '') +
               '</div>' +
             '</div>' +
@@ -1075,36 +1029,49 @@
         );
       }
 
+      function renderWorkDaysEditor() {
+        document.getElementById('providerWorkDaysGrid').innerHTML = WEEKDAYS.map(w =>
+          '<button type="button" class="day-chip ' + (draftWorkDays.includes(w.day) ? 'active' : '') + '" data-workday="' + w.day + '">' + w.label + '</button>'
+        ).join('');
+      }
+
+      function getDaysInMonth(monthStr) {
+        if (!monthStr || !/^\d{4}-\d{2}$/.test(monthStr)) return 31;
+        const [y, m] = monthStr.split('-').map(Number);
+        return new Date(y, m, 0).getDate();
+      }
+
+      function renderDutyMonthGrid() {
+        const monthVal = document.getElementById('dutyMonthInput').value || getCurrentMonthKey();
+        const totalDays = getDaysInMonth(monthVal);
+        draftDutyDays = draftDutyDays.filter(d => d >= 1 && d <= totalDays);
+        const buttons = [];
+        for (let d = 1; d <= totalDays; d++) {
+          const sel = draftDutyDays.includes(d) ? 'duty-selected' : '';
+          buttons.push('<button type="button" class="month-day-btn ' + sel + '" data-dutyday="' + d + '">' + d + '</button>');
+        }
+        document.getElementById('dutyMonthDaysGrid').innerHTML = buttons.join('');
+      }
+
       function switchTab(tabName) {
         document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
         const page = document.getElementById('page-' + tabName);
         if (page) page.classList.add('active');
-
-        document.querySelectorAll('.nav-item').forEach(n => {
-          n.classList.toggle('active', n.dataset.tab === tabName);
-        });
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.tab === tabName));
         window.scrollTo(0, 0);
         syncFromFirebase();
       }
 
       function switchAccountSubTab(subName) {
         document.querySelectorAll('.account-subpage').forEach(p => p.classList.remove('active'));
-        const sub = document.getElementById('acctab-' + subName);
-        if (sub) sub.classList.add('active');
-
-        document.querySelectorAll('.account-tab-btn').forEach(b => {
-          b.classList.toggle('active', b.dataset.acctab === subName);
-        });
+        document.getElementById('acctab-' + subName).classList.add('active');
+        document.querySelectorAll('.account-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.acctab === subName));
       }
 
       function switchAdminSubTab(subName) {
         document.querySelectorAll('.admin-subpage').forEach(p => p.classList.remove('active'));
-        const sub = document.getElementById('admintab-' + subName);
-        if (sub) sub.classList.add('active');
-
-        document.querySelectorAll('.admin-tab-btn').forEach(b => {
-          b.classList.toggle('active', b.dataset.admintab === subName);
-        });
+        document.getElementById('admintab-' + subName).classList.add('active');
+        document.querySelectorAll('.admin-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.admintab === subName));
         if (subName === 'stats') loadAnalyticsStats();
       }
 
@@ -1118,45 +1085,27 @@
         const meta = CATEGORY_META[cat];
         document.getElementById('providerAvailLabel').textContent = meta.availLabel;
         document.getElementById('providerOpenLabel').textContent = meta.openLabel;
-
         const availSel = document.getElementById('providerAvailSelect');
-        availSel.options[0].textContent = meta.availOn;
-        availSel.options[1].textContent = meta.availOff;
-
+        availSel.options[0].textContent = meta.availOn; availSel.options[1].textContent = meta.availOff;
         const openSel = document.getElementById('providerOpenSelect');
-        openSel.options[0].textContent = meta.openOn;
-        openSel.options[1].textContent = meta.openOff;
-
+        openSel.options[0].textContent = meta.openOn; openSel.options[1].textContent = meta.openOff;
         const itemSel = document.getElementById('providerItemSelect');
         const prevVal = itemSel.value;
         const list = appData[cat] || [];
-        itemSel.innerHTML = list.length
-          ? list.map(a => '<option value="' + a.id + '">' + escapeHtml(a.name) + '</option>').join('')
-          : '<option value="">لا توجد حسابات</option>';
-        if (prevVal && list.some(x => String(x.id) === String(prevVal))) {
-          itemSel.value = prevVal;
-        }
+        itemSel.innerHTML = list.length ? list.map(a => '<option value="' + a.id + '">' + escapeHtml(a.name) + '</option>').join('') : '<option value="">لا توجد حسابات</option>';
+        if (prevVal && list.some(x => String(x.id) === String(prevVal))) itemSel.value = prevVal;
       }
 
       function renderAdminProvidersList() {
         const cat = document.getElementById('adminProviderCatSelect').value || 'gasAgents';
         const meta = CATEGORY_META[cat];
         const list = appData[cat] || [];
-
-        const addTitle = document.getElementById('addProviderTitle');
-        if (addTitle) addTitle.textContent = 'إضافة ' + meta.singular + ' جديد';
-
+        document.getElementById('addProviderTitle').textContent = 'إضافة ' + meta.singular + ' جديد';
         document.getElementById('admin-providers-list').innerHTML = list.length
           ? list.map((a, idx) =>
               '<div class="complaint-item">' +
-                '<div class="form-group" style="margin-bottom:8px;">' +
-                  '<label>الاسم (' + meta.singular + ' #' + (idx + 1) + ')</label>' +
-                  '<input type="text" id="adm-pr-name-' + cat + '-' + a.id + '" value="' + escapeHtml(a.name) + '" />' +
-                '</div>' +
-                '<div class="form-group" style="margin-bottom:8px;">' +
-                  '<label>كلمة السر</label>' +
-                  '<input type="password" id="adm-pr-pass-' + cat + '-' + a.id + '" value="' + escapeHtml(a.password) + '" placeholder="تعيين أو تغيير كلمة السر" />' +
-                '</div>' +
+                '<div class="form-group" style="margin-bottom:8px;"><label>الاسم (' + meta.singular + ' #' + (idx + 1) + ')</label><input type="text" id="adm-pr-name-' + cat + '-' + a.id + '" value="' + escapeHtml(a.name) + '" /></div>' +
+                '<div class="form-group" style="margin-bottom:8px;"><label>كلمة السر</label><input type="password" id="adm-pr-pass-' + cat + '-' + a.id + '" value="' + escapeHtml(a.password) + '" placeholder="تعيين أو تغيير كلمة السر" /></div>' +
                 '<div class="btn-row">' +
                   '<button class="btn btn-small" data-save-provider-admin="' + cat + ':' + a.id + '">حفظ التعديل</button>' +
                   '<button class="btn btn-danger btn-small" data-del-provider-admin="' + cat + ':' + a.id + '">حذف</button>' +
@@ -1167,39 +1116,25 @@
       }
 
       function renderAll() {
-        const displayName = appData.user && appData.user.name ? appData.user.name : 'أهلاً بك يا جار';
-        document.getElementById('userNameDisplay').textContent = displayName;
-
+        document.getElementById('userNameDisplay').textContent = (appData.user && appData.user.name) ? appData.user.name : 'أهلاً بك يا جار';
         const accBox = document.getElementById('accountSummary');
         if (appData.user && appData.user.name) {
           accBox.style.display = 'block';
           accBox.textContent = 'مسجل: ' + appData.user.name + ' | ' + (appData.user.phone || '') + ' | ' + (appData.user.sector || '');
-          if (document.activeElement !== document.getElementById('regName')) {
-            document.getElementById('regName').value = appData.user.name || '';
-          }
-          if (document.activeElement !== document.getElementById('regPhone')) {
-            document.getElementById('regPhone').value = appData.user.phone || '';
-          }
-          if (document.activeElement !== document.getElementById('regSector')) {
-            document.getElementById('regSector').value = appData.user.sector || '';
-          }
+          if (document.activeElement !== document.getElementById('regName')) document.getElementById('regName').value = appData.user.name || '';
+          if (document.activeElement !== document.getElementById('regPhone')) document.getElementById('regPhone').value = appData.user.phone || '';
+          if (document.activeElement !== document.getElementById('regSector')) document.getElementById('regSector').value = appData.user.sector || '';
         }
 
-        const gasHtml = appData.gasAgents.length
-          ? appData.gasAgents.map(a => renderProviderCard(a, 'gasAgents')).join('')
-          : '<p style="color:var(--text-muted);font-size:13px;">لا يوجد معتمدو غاز مسجلون حالياً.</p>';
+        const gasHtml = appData.gasAgents.map(a => renderProviderCard(a, 'gasAgents')).join('') || '<p style="color:var(--text-muted);font-size:13px;">لا يوجد معتمدو غاز مسجلون حالياً.</p>';
         document.getElementById('home-gas-agents').innerHTML = gasHtml;
         document.getElementById('services-gas-agents').innerHTML = gasHtml;
 
-        const pharmHtml = appData.pharmacies.length
-          ? appData.pharmacies.map(a => renderProviderCard(a, 'pharmacies')).join('')
-          : '<p style="color:var(--text-muted);font-size:13px;">لا توجد صيدليات مسجلة حالياً.</p>';
+        const pharmHtml = appData.pharmacies.map(a => renderProviderCard(a, 'pharmacies')).join('') || '<p style="color:var(--text-muted);font-size:13px;">لا توجد صيدليات مسجلة حالياً.</p>';
         document.getElementById('home-pharmacies').innerHTML = pharmHtml;
         document.getElementById('services-pharmacies').innerHTML = pharmHtml;
 
-        const clinicHtml = appData.clinics.length
-          ? appData.clinics.map(a => renderProviderCard(a, 'clinics')).join('')
-          : '<p style="color:var(--text-muted);font-size:13px;">لا توجد عيادات مسجلة حالياً.</p>';
+        const clinicHtml = appData.clinics.map(a => renderProviderCard(a, 'clinics')).join('') || '<p style="color:var(--text-muted);font-size:13px;">لا توجد عيادات مسجلة حالياً.</p>';
         document.getElementById('home-clinics').innerHTML = clinicHtml;
         document.getElementById('services-clinics').innerHTML = clinicHtml;
 
@@ -1211,116 +1146,96 @@
         document.getElementById('srv-elec').textContent = appData.elec;
         document.getElementById('srv-water').textContent = appData.water;
 
-        if (document.activeElement !== document.getElementById('edit-fuel')) {
-          document.getElementById('edit-fuel').value = appData.fuel;
-        }
-        if (document.activeElement !== document.getElementById('edit-elec')) {
-          document.getElementById('edit-elec').value = appData.elec;
-        }
-        if (document.activeElement !== document.getElementById('edit-water')) {
-          document.getElementById('edit-water').value = appData.water;
-        }
+        if (document.activeElement !== document.getElementById('edit-fuel')) document.getElementById('edit-fuel').value = appData.fuel;
+        if (document.activeElement !== document.getElementById('edit-elec')) document.getElementById('edit-elec').value = appData.elec;
+        if (document.activeElement !== document.getElementById('edit-water')) document.getElementById('edit-water').value = appData.water;
 
         const unreadCount = appData.announcements.filter(a => !a.read).length;
         const badge = document.getElementById('notifCount');
         badge.textContent = unreadCount;
         badge.classList.toggle('show', unreadCount > 0);
 
-        document.getElementById('announcements-list').innerHTML = appData.announcements.length
-          ? appData.announcements.map(a =>
-              '<div class="card ' + (a.read ? '' : 'unread') + '" style="display:block;" data-read-ann="' + a.id + '">' +
-                '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;">' +
-                  '<strong style="color:var(--gold-light);">&#128226; ' + escapeHtml(a.title) + '</strong>' +
-                  '<span>' + (a.read ? '' : '<span class="unread-pill">جديد</span> ') + '<small style="color:var(--text-muted);">' + escapeHtml(a.date) + '</small></span>' +
-                '</div>' +
-                '<p style="font-size:13.5px;color:#e0ece8;">' + escapeHtml(a.body) + '</p>' +
-              '</div>'
-            ).join('')
-          : '<p style="color:var(--text-muted);font-size:13px;">لا توجد أخبار منشورة حالياً.</p>';
+        document.getElementById('announcements-list').innerHTML = appData.announcements.map(a =>
+          '<div class="card ' + (a.read ? '' : 'unread') + '" style="display:block;" data-read-ann="' + a.id + '">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;">' +
+              '<strong style="color:var(--gold-light);">&#128226; ' + escapeHtml(a.title) + '</strong>' +
+              '<span>' + (a.read ? '' : '<span class="unread-pill">جديد</span> ') + '<small style="color:var(--text-muted);">' + escapeHtml(a.date) + '</small></span>' +
+            '</div>' +
+            '<p style="font-size:13.5px;color:#e0ece8;">' + escapeHtml(a.body) + '</p>' +
+          '</div>'
+        ).join('') || '<p style="color:var(--text-muted);font-size:13px;">لا توجد أخبار منشورة حالياً.</p>';
 
-        document.getElementById('admin-announcements-list').innerHTML = appData.announcements.length
-          ? appData.announcements.map(a =>
-              '<div class="complaint-item">' +
-                '<div class="form-group" style="margin-bottom:8px;">' +
-                  '<input type="text" id="ann-title-' + a.id + '" value="' + escapeHtml(a.title) + '" />' +
-                '</div>' +
-                '<div class="form-group" style="margin-bottom:6px;">' +
-                  '<textarea id="ann-body-' + a.id + '" rows="2">' + escapeHtml(a.body) + '</textarea>' +
-                '</div>' +
-                '<div class="btn-row">' +
-                  '<button class="btn btn-small" data-edit-ann="' + a.id + '">حفظ التعديل</button>' +
-                  '<button class="btn btn-danger btn-small" data-del-ann="' + a.id + '">حذف</button>' +
-                '</div>' +
-              '</div>'
-            ).join('')
-          : '<p style="color:var(--text-muted);font-size:13px;">لا توجد أخبار للتعديل.</p>';
+        document.getElementById('admin-announcements-list').innerHTML = appData.announcements.map(a =>
+          '<div class="complaint-item">' +
+            '<div class="form-group" style="margin-bottom:8px;"><input type="text" id="ann-title-' + a.id + '" value="' + escapeHtml(a.title) + '" /></div>' +
+            '<div class="form-group" style="margin-bottom:6px;"><textarea id="ann-body-' + a.id + '" rows="2">' + escapeHtml(a.body) + '</textarea></div>' +
+            '<div class="btn-row">' +
+              '<button class="btn btn-small" data-edit-ann="' + a.id + '">حفظ التعديل</button>' +
+              '<button class="btn btn-danger btn-small" data-del-ann="' + a.id + '">حذف</button>' +
+            '</div>' +
+          '</div>'
+        ).join('') || '<p style="color:var(--text-muted);font-size:13px;">لا توجد أخبار للتعديل.</p>';
 
         const approvedComplaints = appData.complaints.filter(c => c.approved === true);
-        document.getElementById('complaints-list').innerHTML = approvedComplaints.length
-          ? approvedComplaints.map(c =>
-              '<div class="complaint-item">' +
-                '<strong style="color:var(--gold);font-size:13px;">' + escapeHtml(c.name) + ':</strong>' +
-                '<p style="font-size:14px;margin-top:4px;">' + escapeHtml(c.text) + '</p>' +
-                (c.reply ? '<div class="complaint-reply">رد اللجنة: ' + escapeHtml(c.reply) + '</div>' : '<div style="font-size:12px;color:var(--text-muted);margin-top:6px;">بانتظار الرد</div>') +
-              '</div>'
-            ).join('')
-          : '<p style="color:var(--text-muted);font-size:13px;">لا توجد رسائل منشورة حالياً.</p>';
+        document.getElementById('complaints-list').innerHTML = approvedComplaints.map(c =>
+          '<div class="complaint-item">' +
+            '<strong style="color:var(--gold);font-size:13px;">' + escapeHtml(c.name) + ':</strong>' +
+            '<p style="font-size:14px;margin-top:4px;">' + escapeHtml(c.text) + '</p>' +
+            (c.reply ? '<div class="complaint-reply">رد اللجنة: ' + escapeHtml(c.reply) + '</div>' : '<div style="font-size:12px;color:var(--text-muted);margin-top:6px;">بانتظار الرد</div>') +
+          '</div>'
+        ).join('') || '<p style="color:var(--text-muted);font-size:13px;">لا توجد رسائل منشورة حالياً.</p>';
 
-        document.getElementById('admin-complaints-list').innerHTML = appData.complaints.length
-          ? appData.complaints.map(c => {
-              const isApproved = c.approved === true;
-              const statusPill = isApproved
-                ? '<span class="mod-pill mod-approved">منشورة للعامة</span>'
-                : '<span class="mod-pill mod-pending">بانتظار القبول</span>';
-              const toggleBtn = isApproved
-                ? '<button class="btn btn-outline btn-small" data-toggle-approve="' + c.id + '">إخفاء عن العامة</button>'
-                : '<button class="btn btn-success btn-small" data-toggle-approve="' + c.id + '">قبول ونشر</button>';
-
-              return (
-                '<div class="complaint-item ' + (isApproved ? '' : 'pending-mod') + '">' +
-                  '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">' +
-                    '<b style="font-size:13px;color:var(--gold-light);">' + escapeHtml(c.name) + '</b>' +
-                    statusPill +
-                  '</div>' +
-                  '<div style="font-size:13.5px;">' + escapeHtml(c.text) + '</div>' +
-                  '<input type="text" id="reply-' + c.id + '" value="' + escapeHtml(c.reply || '') + '" placeholder="اكتب رد الإدارة..." style="margin-top:8px;" />' +
-                  '<div class="btn-row">' +
-                    toggleBtn +
-                    '<button class="btn btn-small" data-reply-id="' + c.id + '">حفظ الرد</button>' +
-                    '<button class="btn btn-danger btn-small" data-del-cmp="' + c.id + '">حذف</button>' +
-                  '</div>' +
-                '</div>'
-              );
-            }).join('')
-          : '<p style="color:var(--text-muted);font-size:13px;">لا توجد رسائل واردة حالياً.</p>';
+        document.getElementById('admin-complaints-list').innerHTML = appData.complaints.map(c => {
+          const isApproved = c.approved === true;
+          return (
+            '<div class="complaint-item ' + (isApproved ? '' : 'pending-mod') + '">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">' +
+                '<b style="font-size:13px;color:var(--gold-light);">' + escapeHtml(c.name) + '</b>' +
+                '<span class="mod-pill ' + (isApproved ? 'mod-approved' : 'mod-pending') + '">' + (isApproved ? 'منشورة للعامة' : 'بانتظار القبول') + '</span>' +
+              '</div>' +
+              '<div style="font-size:13.5px;">' + escapeHtml(c.text) + '</div>' +
+              '<input type="text" id="reply-' + c.id + '" value="' + escapeHtml(c.reply || '') + '" placeholder="اكتب رد الإدارة..." style="margin-top:8px;" />' +
+              '<div class="btn-row">' +
+                '<button class="btn ' + (isApproved ? 'btn-outline' : 'btn-success') + ' btn-small" data-toggle-approve="' + c.id + '">' + (isApproved ? 'إخفاء عن العامة' : 'قبول ونشر') + '</button>' +
+                '<button class="btn btn-small" data-reply-id="' + c.id + '">حفظ الرد</button>' +
+                '<button class="btn btn-danger btn-small" data-del-cmp="' + c.id + '">حذف</button>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join('') || '<p style="color:var(--text-muted);font-size:13px;">لا توجد رسائل واردة حالياً.</p>';
 
         updateNotifPermissionLabel();
       }
 
-      document.querySelectorAll('[data-tab]').forEach(el => {
-        el.addEventListener('click', function () {
-          switchTab(this.dataset.tab);
-        });
-      });
-
-      document.querySelectorAll('[data-acctab]').forEach(btn => {
-        btn.addEventListener('click', function () {
-          switchAccountSubTab(this.dataset.acctab);
-        });
-      });
-
-      document.querySelectorAll('[data-admintab]').forEach(btn => {
-        btn.addEventListener('click', function () {
-          switchAdminSubTab(this.dataset.admintab);
-        });
-      });
+      document.querySelectorAll('[data-tab]').forEach(el => el.addEventListener('click', () => switchTab(el.dataset.tab)));
+      document.querySelectorAll('[data-acctab]').forEach(btn => btn.addEventListener('click', () => switchAccountSubTab(btn.dataset.acctab)));
+      document.querySelectorAll('[data-admintab]').forEach(btn => btn.addEventListener('click', () => switchAdminSubTab(btn.dataset.admintab)));
 
       document.getElementById('providerOpenModeSelect').addEventListener('change', syncProviderManualVisibility);
       document.getElementById('providerCategorySelect').addEventListener('change', syncProviderLoginLabelsAndOptions);
       document.getElementById('adminProviderCatSelect').addEventListener('change', renderAdminProvidersList);
       document.getElementById('btnRefreshStats').addEventListener('click', loadAnalyticsStats);
-
       document.getElementById('btnEnableNotif').addEventListener('click', requestDeviceNotificationPermission);
+
+      document.getElementById('providerWorkDaysGrid').addEventListener('click', function (e) {
+        const chip = e.target.closest('[data-workday]');
+        if (!chip) return;
+        const d = Number(chip.dataset.workday);
+        if (draftWorkDays.includes(d)) draftWorkDays = draftWorkDays.filter(x => x !== d);
+        else draftWorkDays.push(d);
+        renderWorkDaysEditor();
+      });
+
+      document.getElementById('dutyMonthInput').addEventListener('change', renderDutyMonthGrid);
+      document.getElementById('dutyMonthDaysGrid').addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-dutyday]');
+        if (!btn) return;
+        const d = Number(btn.dataset.dutyday);
+        if (draftDutyDays.includes(d)) draftDutyDays = draftDutyDays.filter(x => x !== d);
+        else draftDutyDays.push(d);
+        draftDutyDays.sort((a, b) => a - b);
+        renderDutyMonthGrid();
+      });
 
       document.getElementById('btnMarkAllRead').addEventListener('click', function () {
         appData.announcements.forEach(a => { a.read = true; });
@@ -1330,20 +1245,14 @@
       document.getElementById('announcements-list').addEventListener('click', function (e) {
         const card = e.target.closest('[data-read-ann]');
         if (!card) return;
-        const id = Number(card.dataset.readAnn);
-        const item = appData.announcements.find(a => a.id === id);
-        if (item && !item.read) {
-          item.read = true;
-          saveData({ syncRemote: false });
-        }
+        const item = appData.announcements.find(a => a.id === Number(card.dataset.readAnn));
+        if (item && !item.read) { item.read = true; saveData({ syncRemote: false }); }
       });
 
       document.getElementById('btnRegister').addEventListener('click', function () {
         const name = document.getElementById('regName').value.trim();
-        const phone = document.getElementById('regPhone').value.trim();
-        const sector = document.getElementById('regSector').value.trim();
         if (!name) return alert('يرجى إدخال الاسم الكامل');
-        appData.user = { name, phone, sector };
+        appData.user = { name, phone: document.getElementById('regPhone').value.trim(), sector: document.getElementById('regSector').value.trim() };
         saveLocalUser(appData.user);
         saveData({ syncRemote: false });
         requestDeviceNotificationPermission();
@@ -1354,33 +1263,46 @@
         const cat = document.getElementById('providerCategorySelect').value;
         const id = Number(document.getElementById('providerItemSelect').value);
         const pass = document.getElementById('providerPassInput').value.trim();
-        const list = appData[cat] || [];
-        const item = list.find(a => a.id === id);
+        const item = (appData[cat] || []).find(a => a.id === id);
         if (!item) return alert('اختر حساباً صالحاً');
         if (!item.password) return alert('لم يتم تعيين كلمة سر لهذا الحساب بعد من الإدارة');
-        if (pass === item.password) {
-          loggedProvider = { category: cat, id: id };
-          const meta = CATEGORY_META[cat];
-          document.getElementById('provider-login-box').style.display = 'none';
-          document.getElementById('provider-panel').style.display = 'block';
-          document.getElementById('providerPanelTitle').textContent = 'لوحة ' + meta.label + ': ' + item.name;
-          document.getElementById('providerAvailLabel').textContent = meta.availLabel;
-          document.getElementById('providerOpenLabel').textContent = meta.openLabel;
-          document.getElementById('providerAvailSelect').options[0].textContent = meta.availOn;
-          document.getElementById('providerAvailSelect').options[1].textContent = meta.availOff;
-          document.getElementById('providerOpenSelect').options[0].textContent = meta.openOn;
-          document.getElementById('providerOpenSelect').options[1].textContent = meta.openOff;
-          document.getElementById('providerAvailSelect').value = item.gasAvailable ? 'available' : 'unavailable';
-          document.getElementById('providerOpenModeSelect').value = item.openMode || 'auto';
-          document.getElementById('providerOpenSelect').value = item.shopOpen ? 'open' : 'closed';
-          document.getElementById('providerOpenTime').value = item.openTime || '09:00';
-          document.getElementById('providerCloseTime').value = item.closeTime || '17:00';
-          document.getElementById('providerHoursInput').value = item.hours || '';
-          document.getElementById('providerNoteInput').value = item.note || '';
-          syncProviderManualVisibility();
-        } else {
-          alert('كلمة السر غير صحيحة');
+        if (pass !== item.password) return alert('كلمة السر غير صحيحة');
+
+        loggedProvider = { category: cat, id };
+        const meta = CATEGORY_META[cat];
+        document.getElementById('provider-login-box').style.display = 'none';
+        document.getElementById('provider-panel').style.display = 'block';
+        document.getElementById('providerPanelTitle').textContent = 'لوحة ' + meta.label + ': ' + item.name;
+        document.getElementById('providerAvailLabel').textContent = meta.availLabel;
+        document.getElementById('providerOpenLabel').textContent = meta.openLabel;
+        document.getElementById('providerAvailSelect').options[0].textContent = meta.availOn;
+        document.getElementById('providerAvailSelect').options[1].textContent = meta.availOff;
+        document.getElementById('providerOpenSelect').options[0].textContent = meta.openOn;
+        document.getElementById('providerOpenSelect').options[1].textContent = meta.openOff;
+
+        document.getElementById('providerAvailSelect').value = item.gasAvailable ? 'available' : 'unavailable';
+        document.getElementById('providerOpenModeSelect').value = item.openMode || 'auto';
+        document.getElementById('providerOpenSelect').value = item.shopOpen ? 'open' : 'closed';
+        document.getElementById('providerOpenTime').value = item.openTime || '09:00';
+        document.getElementById('providerCloseTime').value = item.closeTime || '17:00';
+        document.getElementById('providerHoursInput').value = item.hours || '';
+        document.getElementById('providerNoteInput').value = item.note || '';
+
+        draftWorkDays = Array.isArray(item.workDays) ? [...item.workDays] : [6,0,1,2,3,4];
+        renderWorkDaysEditor();
+
+        const isPharmacy = cat === 'pharmacies';
+        document.getElementById('pharmacyDutyBox').style.display = isPharmacy ? 'block' : 'none';
+        if (isPharmacy) {
+          const ds = item.dutySchedule || { month: getCurrentMonthKey(), days: [], start: '20:00', end: '06:00', note: '' };
+          document.getElementById('dutyMonthInput').value = ds.month || getCurrentMonthKey();
+          draftDutyDays = Array.isArray(ds.days) ? [...ds.days] : [];
+          document.getElementById('dutyStartInput').value = ds.start || '20:00';
+          document.getElementById('dutyEndInput').value = ds.end || '06:00';
+          document.getElementById('dutyNoteInput').value = ds.note || '';
+          renderDutyMonthGrid();
         }
+        syncProviderManualVisibility();
       });
 
       document.getElementById('btnProviderLogout').addEventListener('click', function () {
@@ -1392,27 +1314,38 @@
 
       document.getElementById('btnSaveProviderSettings').addEventListener('click', function () {
         if (!loggedProvider) return;
-        const meta = CATEGORY_META[loggedProvider.category];
-        const item = (appData[loggedProvider.category] || []).find(a => a.id === loggedProvider.id);
+        const cat = loggedProvider.category;
+        const meta = CATEGORY_META[cat];
+        const item = (appData[cat] || []).find(a => a.id === loggedProvider.id);
         if (!item) return;
 
         item.gasAvailable = document.getElementById('providerAvailSelect').value === 'available';
         item.openMode = document.getElementById('providerOpenModeSelect').value === 'manual' ? 'manual' : 'auto';
         item.openTime = document.getElementById('providerOpenTime').value || '09:00';
         item.closeTime = document.getElementById('providerCloseTime').value || '17:00';
-        item.shopOpen = item.openMode === 'manual'
-          ? (document.getElementById('providerOpenSelect').value === 'open')
-          : isProviderOpenNow({ ...item, openMode: 'auto' });
+        item.workDays = [...draftWorkDays];
         item.hours = document.getElementById('providerHoursInput').value.trim();
         item.note = document.getElementById('providerNoteInput').value.trim();
-        saveData();
 
-        const availText = item.gasAvailable ? meta.availOn : meta.availOff;
-        const openText = isProviderOpenNow(item) ? meta.openOn : meta.openOff;
-        const msg = availText + ' • ' + openText + ' - ' + formatHoursSummary(item);
+        if (cat === 'pharmacies') {
+          item.dutySchedule = {
+            month: document.getElementById('dutyMonthInput').value || getCurrentMonthKey(),
+            days: [...draftDutyDays],
+            start: document.getElementById('dutyStartInput').value || '20:00',
+            end: document.getElementById('dutyEndInput').value || '06:00',
+            note: document.getElementById('dutyNoteInput').value.trim()
+          };
+        }
+
+        item.shopOpen = item.openMode === 'manual'
+          ? (document.getElementById('providerOpenSelect').value === 'open')
+          : isProviderOpenNow(item, cat);
+
+        saveData();
+        const msg = (item.gasAvailable ? meta.availOn : meta.availOff) + ' • ' + (isProviderOpenNow(item, cat) ? meta.openOn : meta.openOff);
         showInAppAlert(item.name, msg);
         sendDeviceNotification(item.name, msg);
-        alert('تم تحديث الحالة والمواعيد ومزامنتها للجميع');
+        alert('تم تحديث الحالة والجدول ومزامنتها للجميع');
       });
 
       document.getElementById('btnChangeProviderPass').addEventListener('click', function () {
@@ -1430,37 +1363,25 @@
       document.getElementById('btnAddProvider').addEventListener('click', function () {
         const cat = document.getElementById('adminProviderCatSelect').value || 'gasAgents';
         const name = document.getElementById('new-pr-name').value.trim();
-        const openTime = document.getElementById('new-pr-open-time').value || '09:00';
-        const closeTime = document.getElementById('new-pr-close-time').value || '17:00';
-        const hours = document.getElementById('new-pr-hours').value.trim();
-        const note = document.getElementById('new-pr-note').value.trim();
         const pass = document.getElementById('new-pr-pass').value.trim();
-
         if (!name) return alert('يرجى إدخال الاسم');
         if (pass.length < 4) return alert('كلمة السر يجب أن تكون 4 خانات على الأقل');
 
         const newItem = {
-          id: Date.now(),
-          name,
-          gasAvailable: false,
-          shopOpen: false,
-          openMode: 'auto',
-          openTime,
-          closeTime,
-          hours,
-          note,
+          id: Date.now(), name, gasAvailable: false, shopOpen: false, openMode: 'auto',
+          openTime: document.getElementById('new-pr-open-time').value || '09:00',
+          closeTime: document.getElementById('new-pr-close-time').value || '17:00',
+          workDays: [6,0,1,2,3,4],
+          dutySchedule: { month: getCurrentMonthKey(), days: [], start: '20:00', end: '06:00', note: '' },
+          hours: document.getElementById('new-pr-hours').value.trim(),
+          note: document.getElementById('new-pr-note').value.trim(),
           password: pass
         };
-        newItem.shopOpen = isProviderOpenNow(newItem);
-
+        newItem.shopOpen = isProviderOpenNow(newItem, cat);
         if (!Array.isArray(appData[cat])) appData[cat] = [];
         appData[cat].push(newItem);
 
-        document.getElementById('new-pr-name').value = '';
-        document.getElementById('new-pr-hours').value = '';
-        document.getElementById('new-pr-note').value = '';
-        document.getElementById('new-pr-pass').value = '';
-
+        ['new-pr-name','new-pr-hours','new-pr-note','new-pr-pass'].forEach(id => document.getElementById(id).value = '');
         saveData();
         alert('تمت إضافة الحساب ومزامنته للجميع');
       });
@@ -1475,13 +1396,11 @@
           const newName = document.getElementById('adm-pr-name-' + cat + '-' + id).value.trim();
           const newPass = document.getElementById('adm-pr-pass-' + cat + '-' + id).value.trim();
           if (!newName || newPass.length < 4) return alert('تأكد من الاسم وكلمة السر (4 خانات على الأقل)');
-          item.name = newName;
-          item.password = newPass;
+          item.name = newName; item.password = newPass;
           saveData();
           alert('تم تحديث بيانات الحساب ومزامنتها');
           return;
         }
-
         const delBtn = e.target.closest('[data-del-provider-admin]');
         if (delBtn) {
           const [cat, rawId] = delBtn.dataset.delProviderAdmin.split(':');
@@ -1499,14 +1418,11 @@
       });
 
       document.getElementById('btnUnlockAdmin').addEventListener('click', function () {
-        const pass = document.getElementById('adminPass').value.trim();
-        if (pass === appData.adminPassword) {
+        if (document.getElementById('adminPass').value.trim() === appData.adminPassword) {
           document.getElementById('admin-login-box').style.display = 'none';
           document.getElementById('admin-panel').style.display = 'block';
           loadAnalyticsStats();
-        } else {
-          alert('رمز الإدارة غير صحيح');
-        }
+        } else alert('رمز الإدارة غير صحيح');
       });
 
       document.getElementById('btnLockAdmin').addEventListener('click', function () {
@@ -1529,15 +1445,11 @@
         const body = document.getElementById('new-ann-body').value.trim();
         if (!title || !body) return alert('أدخل العنوان والنص');
         const newItem = { id: Date.now(), title, body, date: 'الآن', read: false };
-        const seen = loadSeenAnnIds();
-        seen.add(newItem.id);
-        saveSeenAnnIds(seen);
+        const seen = loadSeenAnnIds(); seen.add(newItem.id); saveSeenAnnIds(seen);
         appData.announcements.unshift(newItem);
-        document.getElementById('new-ann-title').value = '';
-        document.getElementById('new-ann-body').value = '';
+        document.getElementById('new-ann-title').value = ''; document.getElementById('new-ann-body').value = '';
         saveData();
-        showInAppAlert(title, body);
-        sendDeviceNotification(title, body);
+        showInAppAlert(title, body); sendDeviceNotification(title, body);
         alert('تم نشر الخبر ومزامنته للجميع');
       });
 
@@ -1549,24 +1461,13 @@
           const newTitle = document.getElementById('ann-title-' + id).value.trim();
           const newBody = document.getElementById('ann-body-' + id).value.trim();
           if (!newTitle || !newBody) return alert('لا يمكن ترك العنوان أو النص فارغاً');
-          if (item) {
-            item.title = newTitle;
-            item.body = newBody;
-            item.date = 'معدّل';
-            item.read = false;
-            saveData();
-            alert('تم حفظ تعديل الخبر');
-          }
+          if (item) { item.title = newTitle; item.body = newBody; item.date = 'معدّل'; item.read = false; saveData(); alert('تم حفظ تعديل الخبر'); }
           return;
         }
-
         const delBtn = e.target.closest('[data-del-ann]');
-        if (delBtn) {
-          const id = Number(delBtn.dataset.delAnn);
-          if (confirm('هل أنت متأكد من حذف هذا الخبر؟')) {
-            appData.announcements = appData.announcements.filter(a => a.id !== id);
-            saveData();
-          }
+        if (delBtn && confirm('هل أنت متأكد من حذف هذا الخبر؟')) {
+          appData.announcements = appData.announcements.filter(a => a.id !== Number(delBtn.dataset.delAnn));
+          saveData();
         }
       });
 
@@ -1574,16 +1475,12 @@
         const oldPass = document.getElementById('oldAdminPass').value.trim();
         const newPass = document.getElementById('newAdminPass').value.trim();
         const confirmPass = document.getElementById('confirmAdminPass').value.trim();
-
         if (oldPass !== appData.adminPassword) return alert('الرمز الحالي غير صحيح');
         if (newPass.length < 4) return alert('يجب أن يتكون الرمز الجديد من 4 خانات على الأقل');
         if (newPass !== confirmPass) return alert('الرمز الجديد وتأكيده غير متطابقين');
-
         appData.adminPassword = newPass;
         saveData();
-        document.getElementById('oldAdminPass').value = '';
-        document.getElementById('newAdminPass').value = '';
-        document.getElementById('confirmAdminPass').value = '';
+        ['oldAdminPass','newAdminPass','confirmAdminPass'].forEach(id => document.getElementById(id).value = '');
         alert('تم تغيير كلمة سر الإدارة بنجاح');
       });
 
@@ -1600,16 +1497,10 @@
       document.getElementById('admin-complaints-list').addEventListener('click', function (e) {
         const approveBtn = e.target.closest('[data-toggle-approve]');
         if (approveBtn) {
-          const id = Number(approveBtn.dataset.toggleApprove);
-          const item = appData.complaints.find(c => c.id === id);
-          if (item) {
-            item.approved = !item.approved;
-            saveData();
-            alert(item.approved ? 'تم قبول الرسالة ونشرها للجميع' : 'تم إخفاء الرسالة عن العامة');
-          }
+          const item = appData.complaints.find(c => c.id === Number(approveBtn.dataset.toggleApprove));
+          if (item) { item.approved = !item.approved; saveData(); alert(item.approved ? 'تم قبول الرسالة ونشرها للجميع' : 'تم إخفاء الرسالة عن العامة'); }
           return;
         }
-
         const replyBtn = e.target.closest('[data-reply-id]');
         if (replyBtn) {
           const id = Number(replyBtn.dataset.replyId);
@@ -1618,22 +1509,15 @@
           if (item && input) {
             item.reply = input.value.trim();
             saveData();
-            if (item.approved) {
-              showInAppAlert('رد لجنة الحي', item.reply || 'تم تحديث الرد على شكواك');
-              sendDeviceNotification('رد لجنة الحي', item.reply || 'تم تحديث الرد على شكواك');
-            }
-            alert(item.approved ? 'تم حفظ الرد ونشره' : 'تم حفظ الرد (ملاحظة: اضغط "قبول ونشر" لتظهر الرسالة والرد للناس)');
+            if (item.approved) { showInAppAlert('رد لجنة الحي', item.reply || 'تم تحديث الرد على شكواك'); sendDeviceNotification('رد لجنة الحي', item.reply || 'تم تحديث الرد على شكواك'); }
+            alert(item.approved ? 'تم حفظ الرد ونشره' : 'تم حفظ الرد (اضغط "قبول ونشر" لتظهر للناس)');
           }
           return;
         }
-
         const delCmp = e.target.closest('[data-del-cmp]');
-        if (delCmp) {
-          const id = Number(delCmp.dataset.delCmp);
-          if (confirm('حذف هذه الشكوى؟')) {
-            appData.complaints = appData.complaints.filter(c => c.id !== id);
-            saveData();
-          }
+        if (delCmp && confirm('حذف هذه الشكوى؟')) {
+          appData.complaints = appData.complaints.filter(c => c.id !== Number(delCmp.dataset.delCmp));
+          saveData();
         }
       });
 
@@ -1642,22 +1526,11 @@
       syncFromFirebase();
       startRealtimeStream();
 
-      // تحديث شارة مفتوح/مغلق تلقائياً كل دقيقة
       setInterval(renderAll, 60000);
-
       document.addEventListener('visibilitychange', function () {
-        if (!document.hidden) {
-          recordDailyVisit();
-          syncFromFirebase();
-          startRealtimeStream();
-          renderAll();
-        }
+        if (!document.hidden) { recordDailyVisit(); syncFromFirebase(); startRealtimeStream(); renderAll(); }
       });
-      window.addEventListener('focus', function () {
-        recordDailyVisit();
-        syncFromFirebase();
-        renderAll();
-      });
+      window.addEventListener('focus', function () { recordDailyVisit(); syncFromFirebase(); renderAll(); });
     })();
   </script>
 </body>
