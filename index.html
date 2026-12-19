@@ -5,12 +5,14 @@
   <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0f3229" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="مخيم العائدين" />
   <title>خدمات حي مخيم العائدين</title>
 
   <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 
   <!-- OneSignal Web Push SDK -->
@@ -112,9 +114,22 @@
     .live-toast.show { transform: translateX(-50%) translateY(0); }
     .live-toast strong { display: block; color: var(--gold-light); font-size: 14px; margin-bottom: 2px; }
     .live-toast span { font-size: 12.5px; color: #e2efe9; }
-    .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+
+    /* بوابة الإشعارات الإلزامية */
+    .notif-gate {
+      display: none; position: fixed; inset: 0; z-index: 9999;
+      background: rgba(7, 20, 16, 0.97); align-items: center; justify-content: center; padding: 20px;
+    }
+    .notif-gate.show { display: flex; }
+    .notif-gate-card {
+      max-width: 400px; width: 100%; background: #133b30; border: 1px solid var(--gold);
+      border-radius: 22px; padding: 24px 20px; text-align: center; box-shadow: 0 16px 40px rgba(0,0,0,0.55);
+    }
+
+    .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; gap: 8px; }
     .greeting small { color: var(--text-muted); font-size: 14px; display: block; }
     .greeting h2 { font-size: 21px; font-weight: 800; }
+    .top-actions { display: flex; align-items: center; gap: 8px; }
     .notif-btn { width: 44px; height: 44px; border-radius: 14px; background: var(--card-bg); border: 1px solid var(--card-border); display: flex; align-items: center; justify-content: center; position: relative; cursor: pointer; }
     .badge { position: absolute; top: -5px; right: -5px; background: #c0392b; color: #fff; font-size: 11px; font-weight: bold; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; display: none; align-items: center; justify-content: center; }
     .badge.show { display: flex; }
@@ -155,10 +170,7 @@
     .dot-gray { background: #94a3b8; }
     .dot-orange { background: #fb923c; box-shadow: 0 0 7px #fb923c; }
 
-    .role-pill {
-      display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px;
-      margin-right: 6px;
-    }
+    .role-pill { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; margin-right: 6px; }
     .role-full { background: rgba(212, 185, 130, 0.22); border: 1px solid var(--gold); color: var(--gold-light); }
     .role-mod { background: rgba(56, 189, 248, 0.2); border: 1px solid #38bdf8; color: #bae6fd; }
 
@@ -167,20 +179,12 @@
     .toggle-box label { display: block; font-size: 12.5px; color: var(--gold-light); margin-bottom: 6px; font-weight: 700; }
 
     .days-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-    .day-chip {
-      background: rgba(0,0,0,0.3); border: 1px solid var(--card-border); color: var(--text-muted);
-      border-radius: 10px; padding: 7px 4px; font-size: 12px; font-weight: 700; text-align: center; cursor: pointer;
-    }
+    .day-chip { background: rgba(0,0,0,0.3); border: 1px solid var(--card-border); color: var(--text-muted); border-radius: 10px; padding: 7px 4px; font-size: 12px; font-weight: 700; text-align: center; cursor: pointer; }
     .day-chip.active { background: rgba(39, 174, 96, 0.24); border-color: #2ecc71; color: #bbf7d0; }
 
     .month-days-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 8px; }
-    .month-day-btn {
-      background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.12); color: #e2efe9;
-      border-radius: 8px; padding: 7px 0; font-size: 12px; font-weight: 700; cursor: pointer;
-    }
-    .month-day-btn.duty-selected {
-      background: rgba(251, 146, 60, 0.28); border-color: #fb923c; color: #fed7aa;
-    }
+    .month-day-btn { background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.12); color: #e2efe9; border-radius: 8px; padding: 7px 0; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .month-day-btn.duty-selected { background: rgba(251, 146, 60, 0.28); border-color: #fb923c; color: #fed7aa; }
 
     .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
     .stat-card { background: rgba(0,0,0,0.28); border: 1px solid var(--card-border); border-radius: 14px; padding: 12px; text-align: center; }
@@ -227,6 +231,20 @@
     <span id="liveToastBody"></span>
   </div>
 
+  <!-- بوابة الإشعارات الإلزامية عند الدخول -->
+  <div id="notifGateModal" class="notif-gate" role="dialog" aria-modal="true" aria-labelledby="notifGateTitle">
+    <div class="notif-gate-card">
+      <div style="font-size:42px; margin-bottom:10px;">&#128276;</div>
+      <h3 id="notifGateTitle" style="color:var(--gold-light); font-size:19px; font-weight:800; margin-bottom:8px;">تفعيل الإشعارات مطلوب</h3>
+      <p style="color:#d6e6e1; font-size:13.5px; line-height:1.65; margin-bottom:16px;">
+        لا يمكن فتح التطبيق قبل الموافقة على إشعارات الجهاز، لتصلك تنبيهات الغاز، مناوبات الصيدليات، وأخبار المخيم فوراً.
+      </p>
+      <button id="btnGateAllowNotif" class="btn" style="margin-bottom:8px;">السماح بالإشعارات الآن</button>
+      <button id="btnGateInstallApp" class="btn btn-success" style="display:none; margin-bottom:8px;">تثبيت التطبيق على الجهاز (PWA)</button>
+      <button id="btnGateSettingsHint" class="btn btn-outline" style="font-size:13px;">تم حظرها؟ كيفية التفعيل من الإعدادات</button>
+    </div>
+  </div>
+
   <div class="container">
     <div id="errorBanner" class="error-banner"></div>
 
@@ -235,9 +253,12 @@
         <small>السلام عليكم &#128075;</small>
         <h2 id="userNameDisplay">أهلاً بك يا جار</h2>
       </div>
-      <div class="notif-btn" data-tab="announcements">
-        &#128276;
-        <span class="badge" id="notifCount">0</span>
+      <div class="top-actions">
+        <button id="btnInstallPwa" class="btn btn-outline btn-small" style="display:none; margin:0;">تثبيت</button>
+        <div class="notif-btn" data-tab="announcements">
+          &#128276;
+          <span class="badge" id="notifCount">0</span>
+        </div>
       </div>
     </div>
 
@@ -958,13 +979,14 @@
         appData = normalizeData(defaultData);
       }
 
-      let currentAdminRole = null; // null | 'full' | 'moderator'
+      let currentAdminRole = null;
       let loggedProvider = null;
       let draftWorkDays = [6,0,1,2,3,4];
       let draftDutyDays = [];
       let toastTimer = null;
       let isFirstRemoteSync = true;
       let streamSource = null;
+      let deferredInstallPrompt = null;
 
       function applyAdminRolePermissions() {
         const isFull = currentAdminRole === 'full';
@@ -1079,12 +1101,19 @@
         return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       }
 
+      function checkNotifGate() {
+        const modal = document.getElementById('notifGateModal');
+        if (!modal || !('Notification' in window)) return;
+        modal.classList.toggle('show', Notification.permission !== 'granted');
+      }
+
       function updateNotifPermissionLabel() {
         const el = document.getElementById('notifPermissionStatus');
         if (!('Notification' in window)) { el.textContent = 'إشعارات الجهاز غير مدعومة في هذا المتصفح'; return; }
         el.textContent = Notification.permission === 'granted' ? 'إشعارات الجهاز: مفعّلة'
           : Notification.permission === 'denied' ? 'إشعارات الجهاز: محظورة من إعدادات المتصفح'
           : 'إشعارات الجهاز: غير مفعّلة بعد';
+        checkNotifGate();
       }
 
       async function requestDeviceNotificationPermission() {
@@ -1334,6 +1363,36 @@
 
         updateNotifPermissionLabel();
       }
+
+      // PWA Install Prompt
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        const topBtn = document.getElementById('btnInstallPwa');
+        const gateBtn = document.getElementById('btnGateInstallApp');
+        if (topBtn) topBtn.style.display = 'inline-block';
+        if (gateBtn) gateBtn.style.display = 'block';
+      });
+
+      async function triggerPwaInstall() {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        const topBtn = document.getElementById('btnInstallPwa');
+        const gateBtn = document.getElementById('btnGateInstallApp');
+        if (topBtn) topBtn.style.display = 'none';
+        if (gateBtn) gateBtn.style.display = 'none';
+      }
+
+      document.getElementById('btnInstallPwa').addEventListener('click', triggerPwaInstall);
+      document.getElementById('btnGateInstallApp').addEventListener('click', triggerPwaInstall);
+
+      // Gate Buttons
+      document.getElementById('btnGateAllowNotif').addEventListener('click', requestDeviceNotificationPermission);
+      document.getElementById('btnGateSettingsHint').addEventListener('click', function () {
+        alert('افتح إعدادات المتصفح أو التطبيق ← الإشعارات ← اسمح بالإشعارات، ثم ارجع للتطبيق.');
+      });
 
       document.querySelectorAll('[data-tab]').forEach(el => el.addEventListener('click', () => switchTab(el.dataset.tab)));
       document.querySelectorAll('[data-acctab]').forEach(btn => btn.addEventListener('click', () => switchAccountSubTab(btn.dataset.acctab)));
@@ -1691,16 +1750,25 @@
         }
       });
 
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('./sw.js').catch(function (err) {
+            console.warn('SW register error:', err);
+          });
+        });
+      }
+
       renderAll();
+      checkNotifGate();
       recordDailyVisit();
       syncFromFirebase();
       startRealtimeStream();
 
       setInterval(renderAll, 60000);
       document.addEventListener('visibilitychange', function () {
-        if (!document.hidden) { recordDailyVisit(); syncFromFirebase(); startRealtimeStream(); renderAll(); }
+        if (!document.hidden) { checkNotifGate(); recordDailyVisit(); syncFromFirebase(); startRealtimeStream(); renderAll(); }
       });
-      window.addEventListener('focus', function () { recordDailyVisit(); syncFromFirebase(); renderAll(); });
+      window.addEventListener('focus', function () { checkNotifGate(); recordDailyVisit(); syncFromFirebase(); renderAll(); });
     })();
   </script>
 </body>
