@@ -1,7 +1,8 @@
-const CACHE_NAME = "mukhaim-pwa-v1";
+const CACHE_NAME = "mukhaim-pwa-v2";
+const PAGE_ENTRY = "./index.html"; // غيّرها إلى ./index.php إذا كان ملفك PHP
 const CORE_ASSETS = [
   "./",
-  "./index.php",
+  PAGE_ENTRY,
   "./manifest.json"
 ];
 
@@ -17,7 +18,7 @@ self.addEventListener("activate", (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key !== CACHE_NAME && !key.includes("OneSignal"))
+          .filter((key) => key !== CACHE_NAME && !key.toLowerCase().includes("onesignal"))
           .map((key) => caches.delete(key))
       )
     )
@@ -30,7 +31,6 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
 
   const url = new URL(req.url);
-  // لا نكاش طلبات Firebase أو OneSignal حتى تبقى البيانات والإشعارات لحظية
   if (url.origin !== self.location.origin || url.pathname.includes("OneSignalSDK")) {
     return;
   }
@@ -42,13 +42,13 @@ self.addEventListener("fetch", (event) => {
         caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
         return res;
       })
-      .catch(() => caches.match(req).then((cached) => cached || caches.match("./index.php")))
+      .catch(() => caches.match(req).then((cached) => cached || caches.match(PAGE_ENTRY)))
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const targetUrl = (event.notification && event.notification.data && event.notification.data.url) || "./index.php";
+  const targetUrl = (event.notification && event.notification.data && event.notification.data.url) || PAGE_ENTRY;
   event.waitUntil(
     clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
