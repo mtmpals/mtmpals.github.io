@@ -779,7 +779,7 @@
         } catch (e) {}
       }
 
-            function hashFcmTokenKey(token) {
+      function hashFcmTokenKey(token) {
         let h1 = 0x811c9dc5;
         let h2 = 0x01000193;
         for (let i = 0; i < token.length; i++) {
@@ -825,7 +825,6 @@
           return false;
         }
       }
-
 
       async function loadAnalyticsStats() {
         const statusEl = document.getElementById('statsUpdatedAt');
@@ -1086,17 +1085,14 @@
           if (newestAnn) {
             seen.add(newestAnn.id); saveSeenAnnIds(seen);
             showInAppAlert('خبر جديد: ' + newestAnn.title, newestAnn.body);
-            sendDeviceNotification(newestAnn.title, newestAnn.body);
             return;
           }
           const nextProvidersSig = JSON.stringify({ g: appData.gasAgents, p: appData.pharmacies, c: appData.clinics });
           const nextSrvSig = JSON.stringify({ f: appData.fuel, e: appData.elec, w: appData.water });
           if (prevProvidersSig !== nextProvidersSig) {
             showInAppAlert('تحديث الخدمات', 'تم تحديث حالة الغاز أو الصيدليات أو العيادات');
-            sendDeviceNotification('مخيم العائدين', 'تم تحديث حالة الخدمات في الحي');
           } else if (prevSrvSig !== nextSrvSig) {
             showInAppAlert('تحديث الخدمات', 'تم تحديث مواعيد المازوت أو الكهرباء أو المياه');
-            sendDeviceNotification('مخيم العائدين', 'تم تحديث مواعيد الخدمات اليومية');
           }
         }
       }
@@ -1169,22 +1165,7 @@
         if (typeof window.registerFcmDeviceToken === 'function') {
           await window.registerFcmDeviceToken();
         }
-        sendDeviceNotification('حي مخيم العائدين', 'تم تفعيل إشعارات الجهاز بنجاح');
-      }
-
-      function sendDeviceNotification(title, body) {
-        if (window.PUSH_NOTIFICATIONS_PAUSED) return;
-        if (!('Notification' in window) || Notification.permission !== 'granted') return;
-        try {
-          if (navigator.serviceWorker && navigator.serviceWorker.ready) {
-            navigator.serviceWorker.ready.then(reg => {
-              if (reg && reg.showNotification) reg.showNotification(title, { body, dir: 'rtl', lang: 'ar' });
-              else new Notification(title, { body, dir: 'rtl', lang: 'ar' });
-            }).catch(() => new Notification(title, { body, dir: 'rtl', lang: 'ar' }));
-          } else {
-            new Notification(title, { body, dir: 'rtl', lang: 'ar' });
-          }
-        } catch (e) {}
+        showInAppAlert('حي مخيم العائدين', 'تم تفعيل إشعارات الجهاز بنجاح');
       }
 
       function renderProviderCard(item, categoryKey) {
@@ -1579,8 +1560,7 @@
         saveData();
         const msg = (item.gasAvailable ? meta.availOn : meta.availOff) + ' • ' + (isProviderOpenNow(item, cat) ? meta.openOn : meta.openOff);
         showInAppAlert(item.name, msg);
-        sendDeviceNotification(item.name, msg);
-        alert('تم تحديث الحالة والجدول ومزامنتها للجميع (الإرسال الجماعي يتم من الخادم/Functions عبر FCM)');
+        alert('تم تحديث الحالة والجدول ومزامنتها للجميع (الإرسال الجماعي يتم من Cloud Functions عبر FCM)');
       });
 
       document.getElementById('btnChangeProviderPass').addEventListener('click', function () {
@@ -1701,8 +1681,7 @@
         document.getElementById('new-ann-title').value = ''; document.getElementById('new-ann-body').value = '';
         saveData();
         showInAppAlert(title, body);
-        sendDeviceNotification(title, body);
-        alert('تم نشر الخبر ومزامنته للجميع (لإرسال Push لباقي الأجهزة استخدم Cloud Functions / Admin SDK مع FCM)');
+        alert('تم نشر الخبر ومزامنته للجميع (سيُرسل FCM لباقي الأجهزة عبر Cloud Functions)');
       });
 
       document.getElementById('admin-announcements-list').addEventListener('click', function (e) {
@@ -1776,7 +1755,7 @@
           if (item && input) {
             item.reply = input.value.trim();
             saveData();
-            if (item.approved) { showInAppAlert('رد لجنة الحي', item.reply || 'تم تحديث الرد على شكواك'); sendDeviceNotification('رد لجنة الحي', item.reply || 'تم تحديث الرد على شكواك'); }
+            if (item.approved) { showInAppAlert('رد لجنة الحي', item.reply || 'تم تحديث الرد على شكواك'); }
             alert(item.approved ? 'تم حفظ الرد ونشره' : 'تم حفظ الرد (اضغط "قبول ونشر" لتظهر للناس)');
           }
           return;
@@ -1819,7 +1798,7 @@
 
     const app = getApps().length ? getApps()[0] : initializeApp(window.FIREBASE_CONFIG);
 
-            function hashFcmTokenKeyLocal(token) {
+    function hashFcmTokenKeyLocal(token) {
       let h1 = 0x811c9dc5;
       let h2 = 0x01000193;
       for (let i = 0; i < token.length; i++) {
@@ -1947,11 +1926,6 @@
             toastBody.textContent = body;
             toast.classList.add("show");
             setTimeout(() => toast.classList.remove("show"), 5000);
-          }
-          if ("Notification" in window && Notification.permission === "granted" && navigator.serviceWorker?.ready) {
-            navigator.serviceWorker.ready.then((reg) => {
-              reg.showNotification(title, { body, dir: "rtl", lang: "ar" });
-            }).catch(() => {});
           }
         });
       } catch (err) {
