@@ -1375,25 +1375,47 @@
         updateNotifPermissionLabel();
       }
 
+      function isRunningStandalone() {
+        return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      }
+
+      function syncInstallButtonsVisibility() {
+        const show = !isRunningStandalone();
+        const topBtn = document.getElementById('btnInstallPwa');
+        const gateBtn = document.getElementById('btnGateInstallApp');
+        if (topBtn) topBtn.style.display = show ? 'inline-block' : 'none';
+        if (gateBtn) gateBtn.style.display = show ? 'block' : 'none';
+      }
+
       window.addEventListener('beforeinstallprompt', function (e) {
         e.preventDefault();
         deferredInstallPrompt = e;
-        const topBtn = document.getElementById('btnInstallPwa');
-        const gateBtn = document.getElementById('btnGateInstallApp');
-        if (topBtn) topBtn.style.display = 'inline-block';
-        if (gateBtn) gateBtn.style.display = 'block';
+        syncInstallButtonsVisibility();
+      });
+
+      window.addEventListener('appinstalled', function () {
+        deferredInstallPrompt = null;
+        syncInstallButtonsVisibility();
       });
 
       async function triggerPwaInstall() {
-        if (!deferredInstallPrompt) return;
-        deferredInstallPrompt.prompt();
-        await deferredInstallPrompt.userChoice;
-        deferredInstallPrompt = null;
-        const topBtn = document.getElementById('btnInstallPwa');
-        const gateBtn = document.getElementById('btnGateInstallApp');
-        if (topBtn) topBtn.style.display = 'none';
-        if (gateBtn) gateBtn.style.display = 'none';
+        if (deferredInstallPrompt) {
+          deferredInstallPrompt.prompt();
+          await deferredInstallPrompt.userChoice;
+          deferredInstallPrompt = null;
+          syncInstallButtonsVisibility();
+          return;
+        }
+        const ua = navigator.userAgent || '';
+        const isIos = /iPhone|iPad|iPod/i.test(ua);
+        if (isIos) {
+          alert('لتثبيت التطبيق على الآيفون: افتح الصفحة في Safari ثم اضغط زر المشاركة (⬆️) واختر "إضافة إلى الشاشة الرئيسية".');
+        } else {
+          alert('إذا لم تظهر نافذة التثبيت تلقائياً: افتح قائمة المتصفح (⋮) واختر "تثبيت التطبيق" أو "إضافة إلى الشاشة الرئيسية".');
+        }
       }
+
+      syncInstallButtonsVisibility();
 
       document.getElementById('btnInstallPwa').addEventListener('click', triggerPwaInstall);
       document.getElementById('btnGateInstallApp').addEventListener('click', triggerPwaInstall);
@@ -1782,7 +1804,7 @@
     })();
   </script>
 
-  <!-- Firebase Cloud Messaging (FCM) Integration -->
+  <!-- Firebase Cloud Messaging (FCM) Integration using unified ./sw.js -->
   <script type="module">
     import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getMessaging, getToken, onMessage, isSupported } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
@@ -1792,9 +1814,9 @@
     window.registerFcmDeviceToken = async function () {
       try {
         const supported = await isSupported();
-        if (!supported) return null;
+        if (!supported || !("serviceWorker" in navigator)) return null;
 
-        const swReg = await navigator.serviceWorker.register("./firebase-messaging-sw.js");
+        const swReg = await navigator.serviceWorker.ready;
         const messaging = getMessaging(app);
         const token = await getToken(messaging, {
           vapidKey: window.FCM_VAPID_KEY,
@@ -1813,7 +1835,7 @@
 
     (async function initFcmForeground() {
       try {
-        if (!(await isSupported())) return;
+        if (!(await isSupported()) || !("serviceWorker" in navigator)) return;
         const messaging = getMessaging(app);
 
         if ("Notification" in window && Notification.permission === "granted") {
