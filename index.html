@@ -1827,11 +1827,12 @@
 
     window.registerFcmDeviceToken = async function () {
       try {
-        setFcmStatus("إشعارات الجهاز: مفعّلة (فحص الدعم...)");
-        const supported = await isSupported();
-        if (!supported || !("serviceWorker" in navigator)) {
-          setFcmStatus("إشعارات الجهاز: FCM غير مدعوم هنا");
-          return null;
+        setFcmStatus(
+  saved
+    ? "إشعارات الجهاز: مفعّلة ومسجلة في FCM"
+    : "فشل حفظ التوكن: " + (window.lastFcmSaveError || "غير معروف")
+);
+
         }
 
         const swReg = await navigator.serviceWorker.ready;
