@@ -1819,10 +1819,63 @@
 
     const app = getApps().length ? getApps()[0] : initializeApp(window.FIREBASE_CONFIG);
 
-        function setFcmStatus(text) {
+            function hashFcmTokenKeyLocal(token) {
+      let h1 = 0x811c9dc5;
+      let h2 = 0x01000193;
+      for (let i = 0; i < token.length; i++) {
+        const ch = token.charCodeAt(i);
+        h1 ^= ch;
+        h1 = Math.imul(h1, 0x01000193);
+        h2 ^= ch;
+        h2 = Math.imul(h2, 0x85ebca6b);
+      }
+      return "tok_" + (h1 >>> 0).toString(36) + "_" + (h2 >>> 0).toString(36);
+    }
+
+    function setFcmStatus(text) {
       if (typeof window.updateNotifPermissionLabel === "function") {
         window.updateNotifPermissionLabel(text);
+        return;
       }
+      const el = document.getElementById("notifPermissionStatus");
+      if (el) el.textContent = text;
+    }
+
+    async function persistFcmTokenDirect(token) {
+      const dbUrl = (window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.databaseURL) ||
+        "https://adeen-92ed5-default-rtdb.asia-southeast1.firebasedatabase.app";
+      const key = typeof hashFcmTokenKey === "function"
+        ? hashFcmTokenKey(token)
+        : hashFcmTokenKeyLocal(token);
+
+      let user = null;
+      try {
+        user = JSON.parse(localStorage.getItem("mukhaim_local_user_v1") || "null");
+      } catch (e) {}
+
+      try {
+        localStorage.setItem("mukhaim_fcm_token_v1", token);
+      } catch (e) {}
+
+      const res = await fetch(dbUrl + "/fcm_tokens/" + key + ".json", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          token,
+          updatedAt: Date.now(),
+          platform: navigator.platform || "web",
+          userAgent: navigator.userAgent || "",
+          userUid: (user && user.uid) || "",
+          userName: (user && user.name) || "",
+          sector: (user && user.sector) || ""
+        })
+      });
+
+      if (!res.ok) {
+        const errTxt = await res.text().catch(() => "");
+        throw new Error("HTTP " + res.status + (errTxt ? ": " + errTxt.slice(0, 60) : ""));
+      }
+      return true;
     }
 
     window.registerFcmDeviceToken = async function () {
@@ -1846,15 +1899,24 @@
           return null;
         }
 
-        const saved = typeof saveFcmTokenToDatabase === "function"
-          ? await saveFcmTokenToDatabase(token)
-          : false;
+        try {
+          if (typeof saveFcmTokenToDatabase === "function") {
+            const ok = await saveFcmTokenToDatabase(token);
+            if (!ok) {
+              await persistFcmTokenDirect(token);
+            }
+          } else {
+            await persistFcmTokenDirect(token);
+          }
+        } catch (saveErr) {
+          const saveMsg = (saveErr && (saveErr.code || saveErr.message)) || String(saveErr);
+          window.lastFcmSaveError = saveMsg;
+          setFcmStatus("فشل حفظ التوكن: " + saveMsg);
+          return token;
+        }
 
-        setFcmStatus(
-          saved
-            ? "إشعارات الجهاز: مفعّلة ومسجلة في FCM"
-            : "فشل حفظ التوكن: " + (window.lastFcmSaveError || "غير معروف")
-        );
+        window.lastFcmSaveError = "";
+        setFcmStatus("إشعارات الجهاز: مفعّلة ومسجلة في FCM");
         return token;
       } catch (err) {
         const msg = (err && (err.code || err.message)) || String(err);
