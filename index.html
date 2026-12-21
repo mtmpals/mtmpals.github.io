@@ -1117,8 +1117,14 @@
         modal.classList.toggle('show', Notification.permission !== 'granted');
       }
 
-      function updateNotifPermissionLabel() {
+      function updateNotifPermissionLabel(overrideText) {
         const el = document.getElementById('notifPermissionStatus');
+        if (!el) return;
+        if (typeof overrideText === 'string' && overrideText.length) {
+          el.textContent = overrideText;
+          checkNotifGate();
+          return;
+        }
         if (!('Notification' in window)) { el.textContent = 'إشعارات الجهاز غير مدعومة في هذا المتصفح'; return; }
         const hasToken = Boolean(readStore(FCM_TOKEN_KEY));
         if (Notification.permission === 'granted') {
@@ -1140,7 +1146,6 @@
         if (typeof window.registerFcmDeviceToken === 'function') {
           await window.registerFcmDeviceToken();
         }
-        updateNotifPermissionLabel();
         sendDeviceNotification('حي مخيم العائدين', 'تم تفعيل إشعارات الجهاز بنجاح');
       }
 
@@ -1375,47 +1380,25 @@
         updateNotifPermissionLabel();
       }
 
-      function isRunningStandalone() {
-        return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-      }
-
-      function syncInstallButtonsVisibility() {
-        const show = !isRunningStandalone();
-        const topBtn = document.getElementById('btnInstallPwa');
-        const gateBtn = document.getElementById('btnGateInstallApp');
-        if (topBtn) topBtn.style.display = show ? 'inline-block' : 'none';
-        if (gateBtn) gateBtn.style.display = show ? 'block' : 'none';
-      }
-
       window.addEventListener('beforeinstallprompt', function (e) {
         e.preventDefault();
         deferredInstallPrompt = e;
-        syncInstallButtonsVisibility();
-      });
-
-      window.addEventListener('appinstalled', function () {
-        deferredInstallPrompt = null;
-        syncInstallButtonsVisibility();
+        const topBtn = document.getElementById('btnInstallPwa');
+        const gateBtn = document.getElementById('btnGateInstallApp');
+        if (topBtn) topBtn.style.display = 'inline-block';
+        if (gateBtn) gateBtn.style.display = 'block';
       });
 
       async function triggerPwaInstall() {
-        if (deferredInstallPrompt) {
-          deferredInstallPrompt.prompt();
-          await deferredInstallPrompt.userChoice;
-          deferredInstallPrompt = null;
-          syncInstallButtonsVisibility();
-          return;
-        }
-        const ua = navigator.userAgent || '';
-        const isIos = /iPhone|iPad|iPod/i.test(ua);
-        if (isIos) {
-          alert('لتثبيت التطبيق على الآيفون: افتح الصفحة في Safari ثم اضغط زر المشاركة (⬆️) واختر "إضافة إلى الشاشة الرئيسية".');
-        } else {
-          alert('إذا لم تظهر نافذة التثبيت تلقائياً: افتح قائمة المتصفح (⋮) واختر "تثبيت التطبيق" أو "إضافة إلى الشاشة الرئيسية".');
-        }
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        const topBtn = document.getElementById('btnInstallPwa');
+        const gateBtn = document.getElementById('btnGateInstallApp');
+        if (topBtn) topBtn.style.display = 'none';
+        if (gateBtn) gateBtn.style.display = 'none';
       }
-
-      syncInstallButtonsVisibility();
 
       document.getElementById('btnInstallPwa').addEventListener('click', triggerPwaInstall);
       document.getElementById('btnGateInstallApp').addEventListener('click', triggerPwaInstall);
@@ -1790,6 +1773,8 @@
         });
       }
 
+      window.updateNotifPermissionLabel = updateNotifPermissionLabel;
+
       renderAll();
       checkNotifGate();
       recordDailyVisit();
@@ -1804,17 +1789,27 @@
     })();
   </script>
 
-  <!-- Firebase Cloud Messaging (FCM) Integration using unified ./sw.js -->
+  <!-- Firebase Cloud Messaging (FCM) Integration -->
   <script type="module">
     import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getMessaging, getToken, onMessage, isSupported } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
 
     const app = getApps().length ? getApps()[0] : initializeApp(window.FIREBASE_CONFIG);
 
+    function setFcmStatus(text) {
+      if (typeof window.updateNotifPermissionLabel === "function") {
+        window.updateNotifPermissionLabel(text);
+      }
+    }
+
     window.registerFcmDeviceToken = async function () {
       try {
+        setFcmStatus("إشعارات الجهاز: مفعّلة (فحص الدعم...)");
         const supported = await isSupported();
-        if (!supported || !("serviceWorker" in navigator)) return null;
+        if (!supported || !("serviceWorker" in navigator)) {
+          setFcmStatus("إشعارات الجهاز: FCM غير مدعوم هنا");
+          return null;
+        }
 
         const swReg = await navigator.serviceWorker.ready;
         const messaging = getMessaging(app);
@@ -1823,12 +1818,25 @@
           serviceWorkerRegistration: swReg
         });
 
-        if (token && typeof saveFcmTokenToDatabase === "function") {
-          await saveFcmTokenToDatabase(token);
+        if (!token) {
+          setFcmStatus("إشعارات الجهاز: لم يُرجع FCM توكن");
+          return null;
         }
+
+        const saved = typeof saveFcmTokenToDatabase === "function"
+          ? await saveFcmTokenToDatabase(token)
+          : false;
+
+        setFcmStatus(
+          saved
+            ? "إشعارات الجهاز: مفعّلة ومسجلة في FCM"
+            : "إشعارات الجهاز: أخذ التوكن لكن فشل حفظه في القاعدة"
+        );
         return token;
       } catch (err) {
+        const msg = (err && (err.code || err.message)) || String(err);
         console.warn("FCM token registration failed:", err);
+        setFcmStatus("خطأ FCM: " + msg);
         return null;
       }
     };
