@@ -15,83 +15,25 @@
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 
-  <!-- OneSignal Web Push SDK -->
-  <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-
-  <script>
-    window.ONESIGNAL_APP_ID = "cec8ae34-60fa-4ff6-a353-f6e2d715d7cb";
-    window.OneSignalDeferred = window.OneSignalDeferred || [];
-    window.PUSH_NOTIFICATIONS_PAUSED = false;
-
-    OneSignalDeferred.push(async function(OneSignal) {
-      try {
-        if (!window.ONESIGNAL_APP_ID || window.ONESIGNAL_APP_ID === "YOUR_ONESIGNAL_APP_ID") {
-          return;
-        }
-
-        const basePath = window.location.pathname.replace(/\/[^\/]*$/, "/");
-
-        await OneSignal.init({
-          appId: window.ONESIGNAL_APP_ID,
-          notifyButton: { enable: false },
-          allowLocalhostAsSecureOrigin: true,
-          serviceWorkerParam: { scope: basePath },
-          serviceWorkerPath: basePath + "OneSignalSDKWorker.js"
-        });
-      } catch (err) {
-        const msg = err && err.message ? err.message : String(err);
-        if (msg.includes("404") && msg.includes("OneSignalSDKWorker.js")) return;
-        const banner = document.getElementById("errorBanner");
-        if (banner) {
-          banner.style.display = "block";
-          banner.textContent = "خطأ OneSignal: " + msg;
-        }
-      }
-    });
-  </script>
-
   <script>
     const DB_BASE = "https://adeen-92ed5-default-rtdb.asia-southeast1.firebasedatabase.app";
     const DB_URL = DB_BASE + "/camp_state.json";
     const ANALYTICS_DAILY_URL = DB_BASE + "/analytics/daily.json";
     const USERS_BASE_URL = DB_BASE + "/users";
     const USERS_LIST_URL = DB_BASE + "/users.json";
+    const FCM_TOKENS_BASE_URL = DB_BASE + "/fcm_tokens";
 
-    // مؤقت للتجربة فقط - احذفه قبل أي نشر عام
-    const ONESIGNAL_REST_API_KEY_TEMP = "os_v2_app_z3ek4nda7jh7ni2t63rnofoxzocwwp66bxau5muss5mwuqvneh5mpmfgp3o6yymx5wmy3cq2vtfsmh6ol2r3rpgydq2mmz3eu7kiwyq";
-
-    const PUSH_COOLDOWN_MS = 5 * 60 * 1000; // 5 دقائق
-    let lastPushSentAt = 0;
-
-    function broadcastPush(title, body, options = {}) {
-      const force = Boolean(options.force);
-      const now = Date.now();
-      const appId = window.ONESIGNAL_APP_ID;
-
-      if (!appId || !ONESIGNAL_REST_API_KEY_TEMP) return;
-      if (!force && now - lastPushSentAt < PUSH_COOLDOWN_MS) return;
-      lastPushSentAt = now;
-
-      fetch("https://api.onesignal.com/notifications", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Key ${ONESIGNAL_REST_API_KEY_TEMP}`
-        },
-        body: JSON.stringify({
-          app_id: appId,
-          target_channel: "push",
-          included_segments: ["Total Subscriptions"],
-          headings: { ar: title || "مخيم العائدين", en: title || "Camp Al-Aideen" },
-          contents: { ar: body || "تحديث جديد", en: body || "New update" }
-        })
-      })
-        .then(async (res) => {
-          const txt = await res.text();
-          if (!res.ok) console.warn("OneSignal direct push failed:", res.status, txt);
-        })
-        .catch((err) => console.warn("OneSignal direct push error:", err));
-    }
+    window.PUSH_NOTIFICATIONS_PAUSED = false;
+    window.FCM_VAPID_KEY = "BDUFn0fQ3FSTeW24OaAfQftrX4hQyQhj0FfDMIoRngNOr65HGEoKb9HJ1R686Niad42NI5Pt0LDJiQUK4bX6ans";
+    window.FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDCavpnnr-_J2Hc8il0rfQWKKUtUFX5fUU",
+      authDomain: "adeen-92ed5.firebaseapp.com",
+      databaseURL: DB_BASE,
+      projectId: "adeen-92ed5",
+      storageBucket: "adeen-92ed5.firebasestorage.app",
+      messagingSenderId: "788030816199",
+      appId: "1:788030816199:web:d4fa9381fa902fc70623e2"
+    };
 
     async function saveSharedState(payload) {
       try { localStorage.setItem("camp_state", JSON.stringify(payload)); } catch (e) {}
@@ -156,7 +98,6 @@
     .live-toast strong { display: block; color: var(--gold-light); font-size: 14px; margin-bottom: 2px; }
     .live-toast span { font-size: 12.5px; color: #e2efe9; }
 
-    /* بوابة الإشعارات الإلزامية */
     .notif-gate {
       display: none; position: fixed; inset: 0; z-index: 9999;
       background: rgba(7, 20, 16, 0.97); align-items: center; justify-content: center; padding: 20px;
@@ -808,6 +749,7 @@
       const USER_KEY = 'mukhaim_local_user_v1';
       const SEEN_ANN_KEY = 'mukhaim_seen_anns_v1';
       const VISITOR_KEY = 'mukhaim_visitor_id_v1';
+      const FCM_TOKEN_KEY = 'mukhaim_fcm_token_v1';
       const CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 10);
 
       function getVisitorId() {
@@ -835,6 +777,31 @@
           const res = await fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(true) });
           if (res.ok) writeStore(sentKey, '1');
         } catch (e) {}
+      }
+
+      async function saveFcmTokenToDatabase(token) {
+        if (!token) return false;
+        writeStore(FCM_TOKEN_KEY, token);
+        const safeKey = token.replace(/[.#$[\]]/g, '_');
+        const user = loadLocalUser();
+        try {
+          const res = await fetch(FCM_TOKENS_BASE_URL + '/' + encodeURIComponent(safeKey) + '.json', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              token,
+              updatedAt: Date.now(),
+              platform: navigator.platform || 'web',
+              userUid: (user && user.uid) || '',
+              userName: (user && user.name) || '',
+              sector: (user && user.sector) || ''
+            })
+          });
+          return res.ok;
+        } catch (e) {
+          console.warn('FCM token save error:', e);
+          return false;
+        }
       }
 
       async function loadAnalyticsStats() {
@@ -902,6 +869,8 @@
               updatedAt: Date.now()
             })
           });
+          const savedToken = readStore(FCM_TOKEN_KEY);
+          if (savedToken) saveFcmTokenToDatabase(savedToken);
           return res.ok;
         } catch (e) {
           console.error('User sync error:', e);
@@ -1151,27 +1120,28 @@
       function updateNotifPermissionLabel() {
         const el = document.getElementById('notifPermissionStatus');
         if (!('Notification' in window)) { el.textContent = 'إشعارات الجهاز غير مدعومة في هذا المتصفح'; return; }
-        el.textContent = Notification.permission === 'granted' ? 'إشعارات الجهاز: مفعّلة'
-          : Notification.permission === 'denied' ? 'إشعارات الجهاز: محظورة من إعدادات المتصفح'
-          : 'إشعارات الجهاز: غير مفعّلة بعد';
+        const hasToken = Boolean(readStore(FCM_TOKEN_KEY));
+        if (Notification.permission === 'granted') {
+          el.textContent = hasToken ? 'إشعارات الجهاز: مفعّلة ومسجلة في FCM' : 'إشعارات الجهاز: مفعّلة (جاري التسجيل...)';
+        } else if (Notification.permission === 'denied') {
+          el.textContent = 'إشعارات الجهاز: محظورة من إعدادات المتصفح';
+        } else {
+          el.textContent = 'إشعارات الجهاز: غير مفعّلة بعد';
+        }
         checkNotifGate();
       }
 
       async function requestDeviceNotificationPermission() {
-        try {
-          if (window.OneSignalDeferred && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(window.ONESIGNAL_APP_ID || '')) {
-            window.OneSignalDeferred.push(async function(OneSignal) {
-              await OneSignal.Notifications.requestPermission();
-              if (OneSignal.User && OneSignal.User.PushSubscription) await OneSignal.User.PushSubscription.optIn();
-              updateNotifPermissionLabel();
-            });
-            return;
-          }
-        } catch (e) {}
         if (!('Notification' in window)) return alert('متصفحك لا يدعم إشعارات الجهاز');
         const permission = await Notification.requestPermission();
         updateNotifPermissionLabel();
-        if (permission === 'granted') sendDeviceNotification('حي مخيم العائدين', 'تم تفعيل إشعارات الجهاز بنجاح');
+        if (permission !== 'granted') return;
+
+        if (typeof window.registerFcmDeviceToken === 'function') {
+          await window.registerFcmDeviceToken();
+        }
+        updateNotifPermissionLabel();
+        sendDeviceNotification('حي مخيم العائدين', 'تم تفعيل إشعارات الجهاز بنجاح');
       }
 
       function sendDeviceNotification(title, body) {
@@ -1405,7 +1375,6 @@
         updateNotifPermissionLabel();
       }
 
-      // PWA Install Prompt
       window.addEventListener('beforeinstallprompt', function (e) {
         e.preventDefault();
         deferredInstallPrompt = e;
@@ -1429,7 +1398,6 @@
       document.getElementById('btnInstallPwa').addEventListener('click', triggerPwaInstall);
       document.getElementById('btnGateInstallApp').addEventListener('click', triggerPwaInstall);
 
-      // Gate Buttons
       document.getElementById('btnGateAllowNotif').addEventListener('click', requestDeviceNotificationPermission);
       document.getElementById('btnGateSettingsHint').addEventListener('click', function () {
         alert('افتح إعدادات المتصفح أو التطبيق ← الإشعارات ← اسمح بالإشعارات، ثم ارجع للتطبيق.');
@@ -1584,8 +1552,7 @@
         const msg = (item.gasAvailable ? meta.availOn : meta.availOff) + ' • ' + (isProviderOpenNow(item, cat) ? meta.openOn : meta.openOff);
         showInAppAlert(item.name, msg);
         sendDeviceNotification(item.name, msg);
-        broadcastPush('تحديث: ' + item.name, msg);
-        alert('تم تحديث الحالة والجدول ومزامنتها للجميع');
+        alert('تم تحديث الحالة والجدول ومزامنتها للجميع (الإرسال الجماعي يتم من الخادم/Functions عبر FCM)');
       });
 
       document.getElementById('btnChangeProviderPass').addEventListener('click', function () {
@@ -1692,7 +1659,6 @@
         appData.water = document.getElementById('edit-water').value;
         saveData();
         showInAppAlert('تحديث الخدمات', 'تم حفظ مواعيد الخدمات ومزامنتها للجميع');
-        broadcastPush('تحديث الخدمات اليومية', 'تم تحديث مواعيد المازوت أو الكهرباء أو المياه');
         alert('تم تحديث مواعيد الخدمات');
       });
 
@@ -1708,8 +1674,7 @@
         saveData();
         showInAppAlert(title, body);
         sendDeviceNotification(title, body);
-        broadcastPush(title, body, { force: true });
-        alert('تم نشر الخبر ومزامنته للجميع');
+        alert('تم نشر الخبر ومزامنته للجميع (لإرسال Push لباقي الأجهزة استخدم Cloud Functions / Admin SDK مع FCM)');
       });
 
       document.getElementById('admin-announcements-list').addEventListener('click', function (e) {
@@ -1814,6 +1779,69 @@
         if (!document.hidden) { checkNotifGate(); recordDailyVisit(); syncFromFirebase(); startRealtimeStream(); renderAll(); }
       });
       window.addEventListener('focus', function () { checkNotifGate(); recordDailyVisit(); syncFromFirebase(); renderAll(); });
+    })();
+  </script>
+
+  <!-- Firebase Cloud Messaging (FCM) Integration -->
+  <script type="module">
+    import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getMessaging, getToken, onMessage, isSupported } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
+
+    const app = getApps().length ? getApps()[0] : initializeApp(window.FIREBASE_CONFIG);
+
+    window.registerFcmDeviceToken = async function () {
+      try {
+        const supported = await isSupported();
+        if (!supported) return null;
+
+        const swReg = await navigator.serviceWorker.register("./firebase-messaging-sw.js");
+        const messaging = getMessaging(app);
+        const token = await getToken(messaging, {
+          vapidKey: window.FCM_VAPID_KEY,
+          serviceWorkerRegistration: swReg
+        });
+
+        if (token && typeof saveFcmTokenToDatabase === "function") {
+          await saveFcmTokenToDatabase(token);
+        }
+        return token;
+      } catch (err) {
+        console.warn("FCM token registration failed:", err);
+        return null;
+      }
+    };
+
+    (async function initFcmForeground() {
+      try {
+        if (!(await isSupported())) return;
+        const messaging = getMessaging(app);
+
+        if ("Notification" in window && Notification.permission === "granted") {
+          window.registerFcmDeviceToken();
+        }
+
+        onMessage(messaging, (payload) => {
+          if (window.PUSH_NOTIFICATIONS_PAUSED) return;
+          const title = payload.notification?.title || "خدمات مخيم العائدين";
+          const body = payload.notification?.body || "يوجد تحديث جديد.";
+          const toast = document.getElementById("liveToast");
+          const toastTitle = document.getElementById("liveToastTitle");
+          const toastBody = document.getElementById("liveToastBody");
+          if (toast && toastTitle && toastBody) {
+            toastTitle.textContent = title;
+            toastBody.textContent = body;
+            toast.classList.add("show");
+            setTimeout(() => toast.classList.remove("show"), 5000);
+          }
+          if ("Notification" in window && Notification.permission === "granted" && navigator.serviceWorker?.ready) {
+            navigator.serviceWorker.ready.then((reg) => {
+              reg.showNotification(title, { body, dir: "rtl", lang: "ar" });
+            }).catch(() => {});
+          }
+        });
+      } catch (err) {
+        console.warn("FCM init error:", err);
+      }
     })();
   </script>
 </body>
