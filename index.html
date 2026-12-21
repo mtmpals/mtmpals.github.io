@@ -1819,7 +1819,7 @@
 
     const app = getApps().length ? getApps()[0] : initializeApp(window.FIREBASE_CONFIG);
 
-    function setFcmStatus(text) {
+        function setFcmStatus(text) {
       if (typeof window.updateNotifPermissionLabel === "function") {
         window.updateNotifPermissionLabel(text);
       }
@@ -1827,12 +1827,11 @@
 
     window.registerFcmDeviceToken = async function () {
       try {
-        setFcmStatus(
-  saved
-    ? "إشعارات الجهاز: مفعّلة ومسجلة في FCM"
-    : "فشل حفظ التوكن: " + (window.lastFcmSaveError || "غير معروف")
-);
-
+        setFcmStatus("إشعارات الجهاز: مفعّلة (فحص الدعم...)");
+        const supported = await isSupported();
+        if (!supported || !("serviceWorker" in navigator)) {
+          setFcmStatus("إشعارات الجهاز: FCM غير مدعوم هنا");
+          return null;
         }
 
         const swReg = await navigator.serviceWorker.ready;
@@ -1854,7 +1853,7 @@
         setFcmStatus(
           saved
             ? "إشعارات الجهاز: مفعّلة ومسجلة في FCM"
-            : "إشعارات الجهاز: أخذ التوكن لكن فشل حفظه في القاعدة"
+            : "فشل حفظ التوكن: " + (window.lastFcmSaveError || "غير معروف")
         );
         return token;
       } catch (err) {
