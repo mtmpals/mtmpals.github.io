@@ -779,30 +779,53 @@
         } catch (e) {}
       }
 
+            function hashFcmTokenKey(token) {
+        let h1 = 0x811c9dc5;
+        let h2 = 0x01000193;
+        for (let i = 0; i < token.length; i++) {
+          const ch = token.charCodeAt(i);
+          h1 ^= ch;
+          h1 = Math.imul(h1, 0x01000193);
+          h2 ^= ch;
+          h2 = Math.imul(h2, 0x85ebca6b);
+        }
+        return 'tok_' + (h1 >>> 0).toString(36) + '_' + (h2 >>> 0).toString(36);
+      }
+
       async function saveFcmTokenToDatabase(token) {
         if (!token) return false;
         writeStore(FCM_TOKEN_KEY, token);
-        const safeKey = token.replace(/[.#$[\]]/g, '_');
+        const key = hashFcmTokenKey(token);
         const user = loadLocalUser();
         try {
-          const res = await fetch(FCM_TOKENS_BASE_URL + '/' + encodeURIComponent(safeKey) + '.json', {
+          const res = await fetch(FCM_TOKENS_BASE_URL + '/' + key + '.json', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               token,
               updatedAt: Date.now(),
               platform: navigator.platform || 'web',
+              userAgent: navigator.userAgent || '',
               userUid: (user && user.uid) || '',
               userName: (user && user.name) || '',
               sector: (user && user.sector) || ''
             })
           });
-          return res.ok;
+          if (!res.ok) {
+            const errTxt = await res.text().catch(() => '');
+            console.warn('FCM token save HTTP error:', res.status, errTxt);
+            window.lastFcmSaveError = 'HTTP ' + res.status;
+            return false;
+          }
+          window.lastFcmSaveError = '';
+          return true;
         } catch (e) {
           console.warn('FCM token save error:', e);
+          window.lastFcmSaveError = (e && e.message) || 'network';
           return false;
         }
       }
+
 
       async function loadAnalyticsStats() {
         const statusEl = document.getElementById('statsUpdatedAt');
