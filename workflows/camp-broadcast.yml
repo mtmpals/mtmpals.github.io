@@ -1,0 +1,31 @@
+name: Camp Services Broadcast
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+jobs:
+  broadcast:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        working-directory: camp-broadcast
+        run: npm ci --omit=dev || npm install --omit=dev
+
+      - name: Run broadcast
+        working-directory: camp-broadcast
+        env:
+          SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          echo "$SERVICE_ACCOUNT_JSON" > serviceAccountKey.json
+          node broadcast.js
+          rm -f serviceAccountKey.json
